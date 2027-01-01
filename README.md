@@ -29,7 +29,11 @@ The roadmap lists two planned items: Q1 2027 coffee-shop rewards in `$FM`, and M
 
 ## Press game
 
-The press section is a 45-second catch game. Falling bills use the full `$FM` logo. Scores stay in the browser for fun. There is no wallet and no token reward.
+The press section is a 45-second catch game. Falling bills use the full `$FM` logo, flutter as they drop, and ramp up with rugs and power-ups. Scores stay in the browser for fun. There is no wallet and no token reward.
+
+## Stickers
+
+The meme gallery cards flip to short original money stories. Download and share stay on the front of each card.
 
 ## Bills
 

@@ -280,16 +280,20 @@
             <div class="press-hud" aria-live="polite">
               <p>Score <strong id="pressScore">0</strong></p>
               <p>Time <strong id="pressTime">45</strong></p>
-              <p>Combo <strong id="pressCombo">x1</strong></p>
+              <p>Combo <strong id="pressCombo">x1</strong><span class="press-meter" aria-hidden="true"><span id="pressComboFill"></span></span></p>
               <p>Best <strong id="pressBest">0</strong></p>
             </div>
+            <p class="press-power" id="pressPower">No power-up</p>
             <div class="press-stage" id="pressStage">
               <canvas id="pressCanvas" aria-label="Catch the falling FunyMuny bills"></canvas>
               <div class="press-overlay" id="pressStart">
                 <p class="eyebrow">Press game</p>
                 <h3>Catch the rain. Dodge the rugs.</h3>
-                <p>Forty-five seconds. Real $FM bills score. Golden ones score more. Rugs look official and are not. On a phone, slide the wallet. On a desk, click the bills. Best score stays in this browser.</p>
+                <p>Forty-five seconds. Real $FM bills score. Golden ones score more. Rugs look official and are not. Grab magnet, slow-mo, and 2x when they fall. On a phone, slide the wallet. On a desk, click the bills. Best score stays in this browser.</p>
                 <button class="btn btn-buy" id="pressStartBtn" type="button">Start the rain</button>
+              </div>
+              <div class="press-count" id="pressCount" hidden>
+                <strong id="pressCountNum">3</strong>
               </div>
               <div class="press-overlay" id="pressOver" hidden>
                 <p class="eyebrow">Round over</p>
@@ -465,7 +469,7 @@
           <div class="section-head">
             <p class="eyebrow">Meme gallery</p>
             <h2>Stickers loud enough for any pole</h2>
-            <p class="section-lede">Download a sticker or send the joke to X. Each one uses the full $FM token image.</p>
+            <p class="section-lede">Download a sticker or send the joke to X. Each one uses the full $FM token image. Tap a card, or focus it and press Enter, to flip a short money story.</p>
           </div>
           <div class="sticker-grid" id="stickerGrid"></div>
         </div>
