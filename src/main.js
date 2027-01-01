@@ -1,5 +1,6 @@
 import { CONFIG, copyLabel, copyValue, contactHref } from "./config.js";
-import { billSerial, downloadCanvas, renderBill } from "./bill.js";
+import { downloadCanvas } from "./bill.js";
+import { bindBillMaker } from "./bill-ui.js";
 import { mountStickers } from "./stickers.js";
 import { mountWorld } from "./world.js";
 import { createScene } from "./scene.js";
@@ -170,118 +171,7 @@ function bindCursor() {
 }
 
 function bindBill(logo) {
-  const canvas = document.getElementById("billCanvas");
-  const nameInput = document.getElementById("billName");
-  const faceInput = document.getElementById("billFace");
-  const graffitiInput = document.getElementById("billGraffiti");
-  const graffitiOn = document.getElementById("graffitiOn");
-  const graffitiBox = document.getElementById("graffitiBox");
-  const graffitiControls = document.getElementById("graffitiControls");
-  let denom = "100";
-  let ink = "holo";
-  let serial = billSerial();
-  let graffitiStyle = "spray";
-  let graffitiSeed = Math.floor(Math.random() * 1_000_000_000);
-
-  function graffitiText() {
-    return graffitiInput.value.trim() || nameInput.value.trim();
-  }
-
-  function syncGraffitiUi() {
-    const ready = graffitiText().length > 0;
-    graffitiBox.hidden = !ready;
-    if (!ready) graffitiOn.checked = false;
-    graffitiControls.hidden = !graffitiOn.checked;
-  }
-
-  function draw() {
-    syncGraffitiUi();
-    renderBill(canvas, logo, {
-      name: nameInput.value,
-      face: faceInput.value,
-      graffitiName: graffitiInput.value,
-      denom,
-      ink,
-      serial,
-      graffiti: graffitiOn.checked && graffitiText().length > 0,
-      graffitiStyle,
-      graffitiSeed,
-    });
-  }
-
-  nameInput.addEventListener("input", draw);
-  faceInput.addEventListener("input", draw);
-  graffitiInput.addEventListener("input", draw);
-  graffitiOn.addEventListener("change", draw);
-  document.getElementById("graffitiStyles").addEventListener("click", (event) => {
-    const button = event.target.closest("button");
-    if (!button) return;
-    graffitiStyle = button.dataset.style;
-    document.querySelectorAll("#graffitiStyles button").forEach((el) => el.classList.toggle("on", el === button));
-    draw();
-  });
-  document.getElementById("graffitiRemix").addEventListener("click", () => {
-    graffitiSeed = Math.floor(Math.random() * 1_000_000_000);
-    draw();
-  });
-  document.getElementById("denomChips").addEventListener("click", (event) => {
-    const button = event.target.closest("button");
-    if (!button) return;
-    denom = button.dataset.denom;
-    document.querySelectorAll("#denomChips button").forEach((el) => el.classList.toggle("on", el === button));
-    serial = billSerial();
-    draw();
-  });
-  document.getElementById("inkChips").addEventListener("click", (event) => {
-    const button = event.target.closest("button");
-    if (!button) return;
-    ink = button.dataset.ink;
-    document.querySelectorAll("#inkChips button").forEach((el) => el.classList.toggle("on", el === button));
-    draw();
-  });
-  document.getElementById("downloadBill").addEventListener("click", async () => {
-    draw();
-    try {
-      await downloadCanvas(canvas, `funymuny-${serial}.png`);
-      toast("Bill downloaded");
-    } catch {
-      toast("Could not download the bill");
-    }
-  });
-  const share = document.getElementById("shareBill");
-  share.href = shareHref("I printed my own FunyMuny. Funny money, serious mission.");
-  share.addEventListener("click", async (event) => {
-    event.preventDefault();
-    draw();
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-    const file = blob ? new File([blob], `funymuny-${serial}.png`, { type: "image/png" }) : null;
-    const text = graffitiOn.checked
-      ? "I sprayed my name on a FunyMuny bill. Funny money, serious mission."
-      : "I printed my own FunyMuny. Funny money, serious mission.";
-    share.href = shareHref(text);
-    if (file && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], text: `${text} ${siteUrl()} #FunyMuny $FM`, title: "FunyMuny bill" });
-        toast("Bill shared");
-        return;
-      } catch (error) {
-        if (error?.name === "AbortError") return;
-      }
-    }
-    window.open(share.href, "_blank", "noopener,noreferrer");
-  });
-  draw();
-  return {
-    draw,
-    snapshot() {
-      return {
-        name: nameInput.value,
-        face: faceInput.value,
-        graffitiName: graffitiInput.value,
-        serial,
-      };
-    },
-  };
+  return bindBillMaker({ logo, toast, shareHref, siteUrl });
 }
 
 function bindPress(scene) {

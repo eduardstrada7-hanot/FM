@@ -33,7 +33,7 @@ The press section is a 45-second catch game. Falling bills use the full `$FM` lo
 
 ## Bills
 
-People download a personalized bill. The default name on the bill is We the People. The holder’s name prints in banknote type, face text stays on the bill face, and a separate graffiti name can be sprayed across the note. An empty graffiti name uses the name on the bill. The downloaded PNG includes all three.
+People download a personalized bill. The default name on the bill is We the People. The printer has ink, paper, border, face, stamp, graffiti, and effect controls, plus a randomize button and a short bill ID. Photos are processed in the browser and are never uploaded. The downloaded PNG includes the finished note.
 
 ## Mint a bill as an NFT
 

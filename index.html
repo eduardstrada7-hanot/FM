@@ -315,14 +315,13 @@
             <p class="eyebrow">Print your own MUNY</p>
             <h2>Put your name on a FunyMuny bill</h2>
             <p class="section-lede">
-              Type a name, pick a denomination, download the note, and share it.
-              The default note says We the People. The holder’s name stays in banknote type.
-              A separate graffiti name can be sprayed all over the bill.
+              Type a name, then dress the note: ink, paper, seals, stamps, a face, and graffiti.
+              The default bill still says We the People. Photos stay in this browser.
               This is the toy version of Print the next MUNY, the planned community art contest.
             </p>
           </div>
           <div class="printer-layout">
-            <form class="panel printer-form tilt" id="billForm">
+            <form class="panel printer-form" id="billForm">
               <label>
                 Name on the bill
                 <input id="billName" name="name" maxlength="28" value="WE THE PEOPLE" autocomplete="nickname" />
@@ -335,52 +334,126 @@
                 Graffiti name
                 <input id="billGraffiti" name="graffiti" maxlength="22" value="" placeholder="Same as the name on the bill" autocomplete="off" />
               </label>
-              <div class="graffiti-box" id="graffitiBox">
-                <label class="graffiti-toggle">
-                  <input id="graffitiOn" type="checkbox" />
-                  Spray the graffiti name all over the bill
-                </label>
-                <div id="graffitiControls" hidden>
-                  <fieldset>
-                    <legend>Graffiti look</legend>
-                    <div class="chips" id="graffitiStyles">
-                      <button type="button" data-style="spray" class="on">Fat cap</button>
-                      <button type="button" data-style="drip">Wet paint</button>
-                      <button type="button" data-style="marker">Marker tag</button>
-                      <button type="button" data-style="throwie">Throw-up</button>
-                    </div>
-                  </fieldset>
-                  <button class="btn btn-ghost" id="graffitiRemix" type="button">Remix the tags</button>
-                </div>
-              </div>
               <fieldset>
                 <legend>Denomination</legend>
-                <div class="chips" id="denomChips">
-                  <button type="button" data-denom="1">1</button>
-                  <button type="button" data-denom="5">5</button>
-                  <button type="button" data-denom="10">10</button>
-                  <button type="button" data-denom="20">20</button>
-                  <button type="button" data-denom="50">50</button>
-                  <button type="button" data-denom="100" class="on">100</button>
-                  <button type="button" data-denom="500">500</button>
-                </div>
+                <div class="chips" id="denomChips"></div>
+                <label>
+                  Custom MUNY value
+                  <input id="customDenom" inputmode="numeric" maxlength="12" placeholder="Any number the corner can hold" />
+                </label>
               </fieldset>
-              <fieldset>
-                <legend>Ink</legend>
-                <div class="chips" id="inkChips">
-                  <button type="button" data-ink="holo" class="on">Holo</button>
-                  <button type="button" data-ink="night">Night</button>
-                  <button type="button" data-ink="lime">Lime riot</button>
+              <div class="bill-tabs" role="tablist" aria-label="Bill design">
+                <button type="button" class="on" data-tab="ink">Ink</button>
+                <button type="button" data-tab="paper">Paper</button>
+                <button type="button" data-tab="border">Border</button>
+                <button type="button" data-tab="face">Face</button>
+                <button type="button" data-tab="stamps">Stamps</button>
+                <button type="button" data-tab="graffiti">Graffiti</button>
+                <button type="button" data-tab="effects">Effects</button>
+              </div>
+              <div class="bill-panel" data-panel="ink">
+                <fieldset>
+                  <legend>Ink preset</legend>
+                  <div class="chips" id="inkChips"></div>
+                </fieldset>
+                <div class="ink-pickers">
+                  <label>Primary ink <input id="primaryInk" type="color" value="#2a1848" /></label>
+                  <label>Paper tint <input id="secondaryInk" type="color" value="#f7efe4" /></label>
+                  <label>Accent ink <input id="accentInk" type="color" value="#ff4fd8" /></label>
                 </div>
-              </fieldset>
+              </div>
+              <div class="bill-panel" data-panel="paper" hidden>
+                <fieldset>
+                  <legend>Paper</legend>
+                  <div class="chips" id="paperChips"></div>
+                </fieldset>
+              </div>
+              <div class="bill-panel" data-panel="border" hidden>
+                <fieldset>
+                  <legend>Frame</legend>
+                  <div class="chips" id="borderChips"></div>
+                </fieldset>
+                <fieldset>
+                  <legend>Security pattern</legend>
+                  <div class="chips" id="guillocheChips"></div>
+                </fieldset>
+                <button class="btn btn-ghost" id="guillocheRemix" type="button">New pattern seed</button>
+                <fieldset>
+                  <legend>Logo seal</legend>
+                  <div class="chips" id="sealChips"></div>
+                </fieldset>
+              </div>
+              <div class="bill-panel" data-panel="face" hidden>
+                <fieldset>
+                  <legend>Face area</legend>
+                  <div class="chips" id="faceModeChips"></div>
+                </fieldset>
+                <fieldset>
+                  <legend>Mascot</legend>
+                  <div class="chips" id="mascotChips"></div>
+                </fieldset>
+                <fieldset>
+                  <legend>Photo filter</legend>
+                  <div class="chips" id="filterChips"></div>
+                </fieldset>
+                <label>
+                  Upload a photo
+                  <input id="faceUpload" type="file" accept="image/*" />
+                </label>
+                <p class="fine">The picture is processed in this browser. It is never uploaded.</p>
+              </div>
+              <div class="bill-panel" data-panel="stamps" hidden>
+                <fieldset>
+                  <legend>Add a stamp, then drag it on the bill</legend>
+                  <div class="chips" id="stampChoices"></div>
+                </fieldset>
+                <button class="btn btn-ghost" id="stampClear" type="button">Clear stamps</button>
+              </div>
+              <div class="bill-panel" data-panel="graffiti" hidden>
+                <div class="graffiti-box" id="graffitiBox">
+                  <label class="graffiti-toggle">
+                    <input id="graffitiOn" type="checkbox" />
+                    Spray the graffiti name all over the bill
+                  </label>
+                  <div id="graffitiControls" hidden>
+                    <fieldset>
+                      <legend>Graffiti look</legend>
+                      <div class="chips" id="graffitiStyles"></div>
+                    </fieldset>
+                    <button class="btn btn-ghost" id="graffitiRemix" type="button">Remix the tags</button>
+                  </div>
+                </div>
+              </div>
+              <div class="bill-panel" data-panel="effects" hidden>
+                <label class="graffiti-toggle"><input id="holoFx" type="checkbox" /> Holographic shimmer</label>
+                <label class="graffiti-toggle"><input id="glitchFx" type="checkbox" /> RGB-split glitch</label>
+                <label class="graffiti-toggle"><input id="halftoneFx" type="checkbox" /> Halftone wash</label>
+                <label class="graffiti-toggle"><input id="watermarkFx" type="checkbox" checked /> Watermark</label>
+                <label>
+                  Watermark text
+                  <input id="watermarkText" maxlength="18" value="FUNYMUNY" />
+                </label>
+                <label>
+                  Serial number
+                  <input id="billSerial" maxlength="16" />
+                </label>
+                <button class="btn btn-ghost" id="serialRandom" type="button">Random serial</button>
+                <p class="fine">A serial with 777, 420, or a run of the same digit gets a lucky stamp.</p>
+                <p>Draw a signature</p>
+                <canvas id="signaturePad" width="280" height="90" aria-label="Draw your signature"></canvas>
+                <button class="btn btn-ghost" id="signatureClear" type="button">Clear signature</button>
+              </div>
+              <p class="bill-id">Bill ID <strong id="billId">FM-000000</strong></p>
               <div class="form-actions">
+                <button class="btn btn-ghost" id="randomBill" type="button">Randomize everything</button>
                 <button class="btn btn-buy" id="downloadBill" type="button">Download bill</button>
                 <a class="btn btn-ghost" id="shareBill" href="#" target="_blank" rel="noopener noreferrer">Share on X</a>
               </div>
-              <p class="fine">Downloads a PNG of your note, graffiti included when that mode is on. Sharing uses that same picture when the browser can send a file, and otherwise opens X with a post about $FM and this site. NFT minting coming later.</p>
+              <p class="fine">Downloads a PNG of this exact note, stamps, signature, photo, and graffiti included. Sharing uses that same picture when the browser can send a file. NFT minting coming later.</p>
             </form>
-            <div class="bill-stage tilt">
+            <div class="bill-stage">
               <canvas id="billCanvas" width="1400" height="640" aria-label="Preview of your FunyMuny bill"></canvas>
+              <p class="fine">Drag stamps on the bill to place them.</p>
             </div>
           </div>
         </div>

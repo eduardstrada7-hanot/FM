@@ -5,6 +5,10 @@ export const GRAFFITI_STYLES = {
   drip: { font: "Rubik Wet Paint", weight: "400", drips: 7, overspray: 28, outline: false },
   marker: { font: "Permanent Marker", weight: "400", drips: 1, overspray: 12, outline: true },
   throwie: { font: "Sedgwick Ave Display", weight: "400", drips: 4, overspray: 34, outline: true },
+  wild: { font: "Rock Salt", weight: "400", drips: 3, overspray: 22, outline: true },
+  bubble: { font: "Sedgwick Ave Display", weight: "400", drips: 0, overspray: 10, outline: true },
+  stencil: { font: "IBM Plex Mono", weight: "600", drips: 0, overspray: 8, outline: false },
+  ghost: { font: "Permanent Marker", weight: "400", drips: 1, overspray: 16, outline: true },
 };
 
 function mulberry32(seed) {
@@ -79,15 +83,36 @@ export function drawGraffiti(ctx, options) {
     if (style.overspray) overspray(ctx, 0, 0, width, size, color, rand, style.overspray);
     ctx.lineJoin = "round";
     ctx.miterLimit = 2;
-    if (style.outline) {
-      ctx.lineWidth = Math.max(4, size * 0.12);
+    if (options.style === "stencil") {
+      ctx.fillStyle = color;
+      ctx.fillRect(-width / 2 - 10, -size * 0.55, width + 20, size * 1.15);
+      ctx.fillStyle = "#120c1c";
+      ctx.fillText(label, 0, 0);
+    } else if (options.style === "ghost") {
+      ctx.globalAlpha = 0.38;
+      ctx.lineWidth = Math.max(3, size * 0.08);
+      ctx.strokeStyle = "#ffffff";
+      ctx.strokeText(label, 0, 0);
+      ctx.fillStyle = "rgba(255,255,255,0.18)";
+      ctx.fillText(label, 0, 0);
+      ctx.globalAlpha = 1;
+    } else if (options.style === "bubble") {
+      ctx.lineWidth = Math.max(10, size * 0.28);
       ctx.strokeStyle = alt;
       ctx.strokeText(label, 0, 0);
+      ctx.fillStyle = color;
+      ctx.fillText(label, 0, 0);
+    } else {
+      if (style.outline) {
+        ctx.lineWidth = Math.max(4, size * (options.style === "wild" ? 0.18 : 0.12));
+        ctx.strokeStyle = alt;
+        ctx.strokeText(label, 0, 0);
+      }
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = color;
+      ctx.fillText(label, 0, 0);
+      ctx.globalAlpha = 1;
     }
-    ctx.globalAlpha = 0.92;
-    ctx.fillStyle = color;
-    ctx.fillText(label, 0, 0);
-    ctx.globalAlpha = 1;
     const drips = style.drips + Math.floor(rand() * 3);
     for (let d = 0; d < drips; d += 1) {
       drip(ctx, (rand() - 0.5) * width * 0.8, size * 0.28, color, rand, size / 64);
