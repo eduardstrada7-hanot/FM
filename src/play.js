@@ -15,12 +15,12 @@ const BORDERS = ["classic", "ornate", "ticket", "deco"];
 const GUILLOCHE = ["wave", "spiro", "lattice", "rings"];
 
 const CHALLENGES = [
-  { id: "gold", stat: "gold", target: 8, label: "Catch 8 golden bills" },
+  { id: "gold", stat: "gold", target: 6, label: "Catch 6 golden bills" },
   { id: "catch", stat: "caught", target: 25, label: "Catch 25 bills" },
   { id: "score", stat: "score", target: 400, label: "Score 400 fun points" },
   { id: "combo", stat: "combo", target: 4, label: "Reach combo x4" },
   { id: "power", stat: "power", target: 3, label: "Grab 3 power-ups" },
-  { id: "gold20", stat: "gold", target: 20, label: "Catch 20 golden bills" },
+  { id: "gold8", stat: "gold", target: 8, label: "Catch 8 golden bills" },
 ];
 
 const SPIN_PRIZES = [
@@ -165,8 +165,19 @@ function nickname() {
   return localStorage.getItem(NICK_KEY) || "";
 }
 
+const BLOCKED = [
+  "fuck", "shit", "bitch", "asshole", "bastard", "dick", "piss", "cunt", "slut", "whore",
+  "nigger", "nigga", "faggot", "retard", "rape", "porn", "sex", "nazi", "hitler",
+];
+
+function hasProfanity(value) {
+  const text = String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ");
+  return BLOCKED.some((word) => text.split(" ").includes(word) || text.includes(word));
+}
+
 function validNick(value) {
-  return /^[A-Za-z0-9][A-Za-z0-9 _-]{1,15}$/.test(String(value || "").trim());
+  const nickname = String(value || "").trim();
+  return /^[A-Za-z0-9][A-Za-z0-9 _-]{1,15}$/.test(nickname) && !hasProfanity(nickname);
 }
 
 function saveNick(value) {
@@ -414,6 +425,10 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion }) {
     }
     saveNick(nick);
     const settings = bill.exportDesign();
+    if (hasProfanity(`${settings.name} ${settings.face} ${settings.graffitiName} ${settings.watermark}`)) {
+      toast("That bill text needs a cleaner joke.");
+      return;
+    }
     const thumb = bill.renderThumb();
     const entry = { id: `local-${Date.now()}`, nickname: nick, likes: 0, thumb, settings, at: Date.now() };
     try {
@@ -461,7 +476,8 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion }) {
     const prize = SPIN_PRIZES[Math.floor(Math.random() * SPIN_PRIZES.length)];
     const wheel = document.getElementById("spinWheel");
     const index = SPIN_PRIZES.indexOf(prize);
-    const turn = 360 * 4 + index * (360 / SPIN_PRIZES.length);
+    const slice = 360 / SPIN_PRIZES.length;
+    const turn = 360 * 5 - (index * slice + slice / 2);
     if (!reducedMotion) wheel.style.transform = `rotate(${turn}deg)`;
     const finish = () => {
       if (prize.id !== "cheer") grant(prize.id);

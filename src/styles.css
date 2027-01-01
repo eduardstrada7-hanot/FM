@@ -931,7 +931,7 @@ body.reduced-motion .scanlines { display: none; }
 }
 .quiz-choices { display: grid; gap: 8px; margin-top: 12px; }
 .quiz-choices button { border-radius: 16px; text-align: left; }
-.chips button:disabled { opacity: 0.45; cursor: not-allowed; }
+.chips button:disabled, .chips button[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 
 @media (max-width: 860px) {
   .nav-links { display: none; }

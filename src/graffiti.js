@@ -105,13 +105,15 @@ export function drawGraffiti(ctx, options) {
       ctx.fillStyle = color;
       ctx.fillText(label, 0, 0);
     } else {
+      const chrome = options.style === "chrome";
+      const gold = options.style === "goldtag";
       if (style.outline) {
-        ctx.lineWidth = Math.max(4, size * (options.style === "wild" ? 0.18 : 0.12));
-        ctx.strokeStyle = alt;
+        ctx.lineWidth = Math.max(4, size * (options.style === "wild" ? 0.18 : chrome || gold ? 0.16 : 0.12));
+        ctx.strokeStyle = chrome ? "#1b2430" : gold ? "#7a4b00" : alt;
         ctx.strokeText(label, 0, 0);
       }
       ctx.globalAlpha = 0.92;
-      ctx.fillStyle = color;
+      ctx.fillStyle = chrome ? "#f4f7fb" : gold ? "#ffd76a" : color;
       ctx.fillText(label, 0, 0);
       ctx.globalAlpha = 1;
     }

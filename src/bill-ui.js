@@ -197,7 +197,7 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
   function bindChips(id, key, after) {
     document.getElementById(id).addEventListener("click", (event) => {
       const button = event.target.closest("button");
-      if (!button) return;
+      if (!button || button.getAttribute("aria-disabled") === "true") return;
       state[key] = button.dataset.value;
       setChip(document.getElementById(id), state[key]);
       after?.();
@@ -210,16 +210,16 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
     document.getElementById("inkChips").innerHTML = Object.entries(INK_PRESETS)
       .map(([value, preset]) => {
         const locked = preset.rare && !unlocks.has(`ink:${value}`);
-        return `<button type="button" data-value="${value}" class="${value === state.ink ? "on" : ""}" ${locked ? "disabled" : ""}>${locked ? "Locked · " : ""}${preset.label}</button>`;
+        return `<button type="button" data-value="${value}" class="${value === state.ink ? "on" : ""}" ${locked ? "aria-disabled=\"true\"" : ""}>${locked ? "Locked · " : ""}${preset.label}</button>`;
       })
       .join("") + `<button type="button" data-value="custom" class="${state.ink === "custom" ? "on" : ""}">Custom</button>`;
     document.getElementById("graffitiStyles").innerHTML = GRAFFITI.map(([value, label, rare]) => {
       const locked = rare && !unlocks.has(`graffiti:${value}`);
-      return `<button type="button" data-style="${value}" class="${value === state.graffitiStyle ? "on" : ""}" ${locked ? "disabled" : ""}>${locked ? "Locked · " : ""}${label}</button>`;
+      return `<button type="button" data-style="${value}" class="${value === state.graffitiStyle ? "on" : ""}" ${locked ? "aria-disabled=\"true\"" : ""}>${locked ? "Locked · " : ""}${label}</button>`;
     }).join("");
     document.getElementById("stampChoices").innerHTML = STAMP_CHOICES.map((stamp) => {
       const locked = stamp.rare && !unlocks.has(`stamp:${stamp.id}`);
-      return `<button type="button" data-stamp="${stamp.label}" ${locked ? "disabled" : ""}>${locked ? "Locked · " : ""}${stamp.label}</button>`;
+      return `<button type="button" data-stamp="${stamp.label}" ${locked ? "aria-disabled=\"true\"" : ""}>${locked ? "Locked · " : ""}${stamp.label}</button>`;
     }).join("");
   }
 
@@ -255,7 +255,8 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
     photoCacheKey = "";
   });
   document.getElementById("inkChips").addEventListener("click", (event) => {
-    if (event.target.closest("button")?.disabled) toast("Spin the printer to unlock that ink");
+    const button = event.target.closest("button");
+    if (button?.getAttribute("aria-disabled") === "true") toast("Spin the printer to unlock that ink");
   });
   bindChips("paperChips", "paper");
   bindChips("borderChips", "border");
@@ -341,6 +342,10 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
   document.getElementById("stampChoices").addEventListener("click", (event) => {
     const button = event.target.closest("button");
     if (!button) return;
+    if (button.getAttribute("aria-disabled") === "true") {
+      toast("Spin the printer to unlock that stamp");
+      return;
+    }
     state.stamps.push({
       label: button.dataset.stamp,
       x: 420 + Math.random() * 520,
@@ -456,6 +461,10 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
   document.getElementById("graffitiStyles").addEventListener("click", (event) => {
     const button = event.target.closest("button");
     if (!button) return;
+    if (button.getAttribute("aria-disabled") === "true") {
+      toast("Spin the printer to unlock that tag");
+      return;
+    }
     state.graffitiStyle = button.dataset.style;
     document.querySelectorAll("#graffitiStyles button").forEach((el) => el.classList.toggle("on", el === button));
     draw();
@@ -486,8 +495,9 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
       halftone: Math.random() > 0.7,
       watermark: true,
     };
+    const stampPool = STAMP_CHOICES.filter((stamp) => !stamp.rare || unlocks.has(`stamp:${stamp.id}`));
     state.stamps = Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => ({
-      label: pick(STAMP_CHOICES).label,
+      label: pick(stampPool).label,
       x: 360 + Math.random() * 640,
       y: 160 + Math.random() * 300,
       rot: (Math.random() - 0.5) * 0.6,
