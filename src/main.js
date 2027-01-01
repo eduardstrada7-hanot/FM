@@ -4,7 +4,6 @@ import { mountStickers } from "./stickers.js";
 import { mountWorld } from "./world.js";
 import { createScene } from "./scene.js";
 import { createPuzzles } from "./puzzle.js";
-import { bindMint } from "./mint.js";
 import { loadGraffitiFonts } from "./graffiti.js";
 import { bindStaking } from "./staking.js";
 
@@ -328,6 +327,7 @@ async function boot() {
   const logo = await loadImage("/fm-logo.webp");
   const bill = bindBill(logo);
   if (CONFIG.MINT_ENABLED) {
+    const { bindMint } = await import("./mint.js");
     bindMint({
       canvas: document.getElementById("billCanvas"),
       getBill: () => bill.snapshot(),

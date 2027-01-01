@@ -9,6 +9,12 @@ npm install
 npm run dev
 ```
 
+## Deploy on Vercel
+
+1. Import `https://github.com/eduardstrada7-hanot/FM` in Vercel.
+2. Use the Vite framework preset. The build command is `npm run build` and the output directory is `dist`.
+3. No environment variables are needed. Deploy from `main`.
+
 ## Config
 
 Edit `src/config.js`:
@@ -27,7 +33,7 @@ People download a personalized bill. The default name on the bill is We the Peop
 
 ## Mint a bill as an NFT
 
-The mint button and wallet connect stay hidden while `MINT_ENABLED` in `src/config.js` is `false`. The server mint routes stay closed unless the server environment also has `MINT_ENABLED=true`. The minting code is still in the repo for later.
+The mint button and wallet connect stay hidden while `MINT_ENABLED` in `src/config.js` is `false`. The static site build does not load the mint screen. Mesh stays on the separate Node mint server, which Vercel does not run. The server mint routes stay closed unless the server environment also has `MINT_ENABLED=true`. The minting code is still in the repo for later.
 
 When minting is turned back on, it stays off until the server has `PINATA_JWT` and `MINT_POLICY_SKEY`. The default network is Cardano preprod. Mainnet stays off unless `CARDANO_NETWORK=mainnet` and `CARDANO_ALLOW_MAINNET=true`.
 
