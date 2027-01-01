@@ -8,6 +8,7 @@ import { createPuzzles } from "./puzzle.js";
 import { loadGraffitiFonts } from "./graffiti.js";
 import { bindStaking } from "./staking.js";
 import { mountPressGame } from "./press-game.js";
+import { mountPlay } from "./play.js";
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lowPower =
@@ -170,8 +171,8 @@ function bindCursor() {
   );
 }
 
-function bindBill(logo) {
-  return bindBillMaker({ logo, toast, shareHref, siteUrl });
+function bindBill(logo, onPrint) {
+  return bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint });
 }
 
 function bindPress(scene) {
@@ -203,8 +204,20 @@ async function boot() {
   await loadGraffitiFonts();
   bindStaking({ reducedMotion });
   const logo = await loadImage("/fm-logo.webp");
-  mountPressGame({ logo, reducedMotion, shareHref });
-  const bill = bindBill(logo);
+  const bill = bindBill(logo, () => playApi?.onPrint());
+  const playApi = mountPlay({ bill, toast, shareHref, reducedMotion });
+  document.getElementById("postBillMaker")?.addEventListener("click", () => {
+    document.getElementById("play").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
+    document.querySelector('[data-play-tab="gallery"]')?.click();
+    document.getElementById("postBill")?.click();
+  });
+  mountPressGame({
+    logo,
+    reducedMotion,
+    shareHref,
+    onCatch: (event) => playApi?.onCatch(event),
+    onRound: (round) => playApi?.onRound(round),
+  });
   if (CONFIG.MINT_ENABLED) {
     const { bindMint } = await import("./mint.js");
     bindMint({

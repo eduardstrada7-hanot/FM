@@ -3,6 +3,10 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { handleMintApi } from "./server/mint.js";
+import { handleGallery } from "./api/_lib/gallery.js";
+import { handleScores } from "./api/_lib/scores.js";
+import { send, weekKey } from "./api/_lib/guard.js";
+import { redisConfigured } from "./api/_lib/redis.js";
 
 const root = resolve(fileURLToPath(new URL("./dist", import.meta.url)));
 const types = {
@@ -19,6 +23,18 @@ const types = {
 const server = createServer(async (req, res) => {
   if (await handleMintApi(req, res)) return;
   const url = new URL(req.url || "/", "http://localhost");
+  if (url.pathname === "/api/status") {
+    send(res, 200, { configured: redisConfigured(), week: weekKey() });
+    return;
+  }
+  if (url.pathname === "/api/scores") {
+    await handleScores(req, res);
+    return;
+  }
+  if (url.pathname === "/api/gallery" || url.pathname === "/api/gallery/like" || url.pathname === "/api/gallery/report") {
+    await handleGallery(req, res);
+    return;
+  }
   const relative = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname).replace(/^\/+/, "");
   const file = resolve(root, normalize(relative));
   if (file !== root && !file.startsWith(root + sep)) {

@@ -27,7 +27,7 @@ function rand(min, max) {
   return min + Math.random() * (max - min);
 }
 
-export function mountPressGame({ logo, reducedMotion, shareHref }) {
+export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRound }) {
   const root = document.getElementById("pressGame");
   const canvas = document.getElementById("pressCanvas");
   const stage = document.getElementById("pressStage");
@@ -62,6 +62,9 @@ export function mountPressGame({ logo, reducedMotion, shareHref }) {
   let combo = 0;
   let bestCombo = 0;
   let caught = 0;
+  let goldCaught = 0;
+  let powerCaught = 0;
+  let playedMs = 0;
   let best = readBest();
   let timeLeft = ROUND_SECONDS;
   let phase = "idle";
@@ -215,13 +218,16 @@ export function mountPressGame({ logo, reducedMotion, shareHref }) {
       if (bill.kind === "slow") slowmo = 5;
       if (bill.kind === "double") doubled = 6;
       const label = bill.kind === "magnet" ? "MAGNET" : bill.kind === "slow" ? "SLOW-MO" : "2X";
+      powerCaught += 1;
       pop(cx, cy, label, "#3cf0ff");
       burst(cx, cy, "#3cf0ff", 16);
       statusEl.textContent = `${label} is on. Still not a payout.`;
+      onCatch?.({ kind: bill.kind, caught, gold: goldCaught, power: powerCaught, score, combo: multiplier() });
     } else {
       combo += 1;
       bestCombo = Math.max(bestCombo, combo);
       caught += 1;
+      if (bill.kind === "gold") goldCaught += 1;
       const gained = scoreGain(bill.kind === "gold" ? 50 : 10);
       score += gained;
       pop(cx, cy, `+${gained}`, bill.kind === "gold" ? "#ffe66d" : "#b6ff4a");
@@ -231,6 +237,7 @@ export function mountPressGame({ logo, reducedMotion, shareHref }) {
         bill.kind === "gold"
           ? "Golden MUNY. Still not a portfolio."
           : `Caught. Combo x${multiplier()}.`;
+      onCatch?.({ kind: bill.kind, caught, gold: goldCaught, power: powerCaught, score, combo: multiplier() });
     }
     paintHud();
   }
@@ -475,6 +482,7 @@ export function mountPressGame({ logo, reducedMotion, shareHref }) {
     }
 
     const motion = slowmo > 0 ? 0.42 : 1;
+    playedMs += dt * 1000;
     timeLeft -= dt;
     spawnWait -= dt * motion;
     tickPowers(dt);
@@ -534,6 +542,9 @@ export function mountPressGame({ logo, reducedMotion, shareHref }) {
     combo = 0;
     bestCombo = 0;
     caught = 0;
+    goldCaught = 0;
+    powerCaught = 0;
+    playedMs = 0;
     timeLeft = ROUND_SECONDS;
     bills = [];
     pops = [];
@@ -574,6 +585,14 @@ export function mountPressGame({ logo, reducedMotion, shareHref }) {
     overEl.hidden = false;
     statusEl.textContent = "Round over. The printer wants another shift.";
     draw();
+    onRound?.({
+      score,
+      caught,
+      gold: goldCaught,
+      power: powerCaught,
+      combo: Math.min(5, 1 + Math.floor(bestCombo / 3)),
+      durationMs: Math.round(playedMs),
+    });
   }
 
   function onPointer(event) {

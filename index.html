@@ -41,6 +41,7 @@
         <a href="#world">World</a>
         <a href="#buy">How to buy</a>
         <a href="#print">Print MUNY</a>
+        <a href="#play">Play</a>
       </nav>
       <a class="btn btn-small buy-link" data-buy href="https://www.solada.fun/coin/fm-2" target="_blank" rel="noopener noreferrer">Buy $FM</a>
       <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="mobileNav">Menu</button>
@@ -49,6 +50,7 @@
         <a href="#world">FunyMuny for the World</a>
         <a href="#buy">How to buy</a>
         <a href="#print">Print MUNY</a>
+        <a href="#play">Play</a>
         <a href="#stickers">Stickers</a>
         <a href="#community">Community</a>
       </nav>
@@ -451,6 +453,7 @@
               <div class="form-actions">
                 <button class="btn btn-ghost" id="randomBill" type="button">Randomize everything</button>
                 <button class="btn btn-buy" id="downloadBill" type="button">Download bill</button>
+                <button class="btn btn-ghost" id="postBillMaker" type="button">Post to the wall</button>
                 <a class="btn btn-ghost" id="shareBill" href="#" target="_blank" rel="noopener noreferrer">Share on X</a>
               </div>
               <p class="fine">Downloads a PNG of this exact note, stamps, signature, photo, and graffiti included. Sharing uses that same picture when the browser can send a file. NFT minting coming later.</p>
@@ -459,6 +462,83 @@
               <canvas id="billCanvas" width="1400" height="640" aria-label="Preview of your FunyMuny bill"></canvas>
               <p class="fine">Drag stamps on the bill to place them.</p>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section puzzle" id="play" data-puzzle>
+        <div class="puzzle-layer" aria-hidden="true"></div>
+        <div class="section-body">
+          <div class="section-head">
+            <p class="eyebrow">Printer games</p>
+            <h2>Play with the MUNY, keep the receipts fictional</h2>
+            <p class="section-lede">Daily drops, a weekly brag board, a bill wall, one cosmetic spin, a joke quiz, and a trophy case. No tokens, no prizes, no financial advice.</p>
+          </div>
+          <div class="play-tabs" role="tablist" aria-label="Play">
+            <button type="button" class="on" data-play-tab="daily">Daily drop</button>
+            <button type="button" data-play-tab="scores">Leaderboard</button>
+            <button type="button" data-play-tab="gallery">Bill wall</button>
+            <button type="button" data-play-tab="spin">Spin</button>
+            <button type="button" data-play-tab="quiz">Quiz</button>
+            <button type="button" data-play-tab="trophies">Trophies</button>
+          </div>
+
+          <div class="panel play-panel" data-play-panel="daily">
+            <p class="eyebrow" id="dailyDate">Today</p>
+            <h3>Today’s MUNY drop</h3>
+            <p id="dailyPreset">A fresh bill preset.</p>
+            <p>Challenge: <strong id="dailyChallenge">Catch some bills</strong></p>
+            <p>Progress: <strong id="dailyProgress">0</strong></p>
+            <p>Streak: <strong id="dailyStreak">0</strong> days</p>
+            <div class="form-actions">
+              <button class="btn btn-buy" id="dailyApply" type="button">Print today’s bill</button>
+              <a class="btn btn-ghost" href="#press">Play the catch game</a>
+            </div>
+            <p class="fine">The drop uses your local date. The streak stays in this browser.</p>
+          </div>
+
+          <div class="panel play-panel" data-play-panel="scores" hidden>
+            <h3>Weekly top scores</h3>
+            <p class="fine" id="scoreNote">Scores are for bragging rights.</p>
+            <ol class="score-list" id="scoreList"></ol>
+            <form id="scoreForm" class="score-form">
+              <label>
+                Nickname
+                <input id="scoreNick" maxlength="16" autocomplete="nickname" placeholder="Printer pal" />
+              </label>
+              <button class="btn btn-buy" type="submit">Post last score</button>
+            </form>
+            <p class="fine" id="scoreHint">Finish a catch round, then sign the sheet.</p>
+          </div>
+
+          <div class="panel play-panel" data-play-panel="gallery" hidden>
+            <h3>Bill wall</h3>
+            <p class="fine" id="galleryNote">Post a designed bill. Photos stay off the wall.</p>
+            <label>
+              Nickname
+              <input id="galleryNick" maxlength="16" autocomplete="nickname" placeholder="Printer pal" />
+            </label>
+            <div class="form-actions">
+              <button class="btn btn-buy" id="postBill" type="button">Post the current bill</button>
+            </div>
+            <div class="gallery-grid" id="galleryGrid"></div>
+          </div>
+
+          <div class="panel play-panel" data-play-panel="spin" hidden>
+            <h3>Spin the printer</h3>
+            <div class="spin-wheel" id="spinWheel" aria-hidden="true"></div>
+            <p id="spinResult">One free spin a day. Cosmetics only. No tokens, no prizes.</p>
+            <button class="btn btn-buy" id="spinBtn" type="button">Spin once</button>
+          </div>
+
+          <div class="panel play-panel" data-play-panel="quiz" hidden>
+            <h3>MUNY quiz</h3>
+            <div id="quizBox"></div>
+          </div>
+
+          <div class="panel play-panel" data-play-panel="trophies" hidden>
+            <h3>Trophy case</h3>
+            <div class="trophy-case" id="trophyCase"></div>
           </div>
         </div>
       </section>

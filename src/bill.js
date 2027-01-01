@@ -18,6 +18,8 @@ export const INK_PRESETS = {
   lime: { label: "Lime riot", paper: ["#f4ffe8", "#e7ffd0", "#fff6c8"], ink: "#163016", accent: "#3d8b1f", band: ["#b6ff4a", "#3cf0ff", "#ff8a3c", "#ff4fd8"] },
   rose: { label: "Rose gold", paper: ["#3a1d24", "#5a2a32", "#2a1418"], ink: "#ffe4ea", accent: "#f0a3b0", band: ["#f0a3b0", "#ffe4ea", "#c76b7a", "#f7d7c4"] },
   ice: { label: "Ice", paper: ["#e8f6ff", "#f7fcff", "#d3ecfb"], ink: "#12344d", accent: "#1f7aa8", band: ["#7ad7ff", "#ffffff", "#1f7aa8", "#b9ecff"] },
+  midnight: { label: "Midnight press", paper: ["#07061a", "#16102e", "#0b1a28"], ink: "#ffe66d", accent: "#3cf0ff", band: ["#3cf0ff", "#ffe66d", "#ff4fd8", "#ffffff"], rare: true },
+  candy: { label: "Candy foil", paper: ["#ffe4f6", "#fff4c8", "#d9f7ff"], ink: "#5a1848", accent: "#ff4fd8", band: ["#ff4fd8", "#ffe66d", "#3cf0ff", "#b6ff4a"], rare: true },
 };
 
 export const STAMP_CHOICES = [
@@ -34,6 +36,9 @@ export const STAMP_CHOICES = [
   { id: "print", label: "🖨️" },
   { id: "rocket", label: "🚀" },
   { id: "people", label: "WE THE PEOPLE" },
+  { id: "brrr", label: "BRRR", rare: true },
+  { id: "streak", label: "ON A STREAK", rare: true },
+  { id: "fresh", label: "FRESH INK", rare: true },
 ];
 
 function mulberry32(seed) {

@@ -1,0 +1,656 @@
+import { INK_PRESETS, STAMP_CHOICES } from "./bill.js";
+
+const UNLOCK_KEY = "funymuny-unlocks";
+const DAILY_KEY = "funymuny-daily";
+const SPIN_KEY = "funymuny-spin";
+const ACH_KEY = "funymuny-achievements";
+const STATS_KEY = "funymuny-stats";
+const LOCAL_SCORES = "funymuny-local-scores";
+const LOCAL_GALLERY = "funymuny-local-gallery";
+const CLIENT_KEY = "funymuny-client";
+const NICK_KEY = "funymuny-nick";
+
+const PAPERS = ["crisp", "aged", "crumpled", "burnt", "foil", "glitch"];
+const BORDERS = ["classic", "ornate", "ticket", "deco"];
+const GUILLOCHE = ["wave", "spiro", "lattice", "rings"];
+
+const CHALLENGES = [
+  { id: "gold", stat: "gold", target: 8, label: "Catch 8 golden bills" },
+  { id: "catch", stat: "caught", target: 25, label: "Catch 25 bills" },
+  { id: "score", stat: "score", target: 400, label: "Score 400 fun points" },
+  { id: "combo", stat: "combo", target: 4, label: "Reach combo x4" },
+  { id: "power", stat: "power", target: 3, label: "Grab 3 power-ups" },
+  { id: "gold20", stat: "gold", target: 20, label: "Catch 20 golden bills" },
+];
+
+const SPIN_PRIZES = [
+  { id: "ink:midnight", label: "Midnight press ink" },
+  { id: "ink:candy", label: "Candy foil ink" },
+  { id: "stamp:brrr", label: "BRRR stamp" },
+  { id: "stamp:streak", label: "On a streak stamp" },
+  { id: "stamp:fresh", label: "Fresh ink stamp" },
+  { id: "graffiti:chrome", label: "Chrome tag" },
+  { id: "graffiti:goldtag", label: "Gold marker" },
+  { id: "cheer", label: "A loud printer cheer" },
+];
+
+const QUIZ = [
+  {
+    q: "In old money slang, what did “breaking a bill” usually mean?",
+    choices: ["Setting it on fire", "Making change", "Framing it", "Mailing it to the moon"],
+    answer: 1,
+  },
+  {
+    q: "A “bank holiday” originally meant the bank was…",
+    choices: ["Throwing a parade", "Closed", "Giving away hats", "Printing jokes"],
+    answer: 1,
+  },
+  {
+    q: "What does HODL poke fun at?",
+    choices: ["A typo that became a lifestyle", "A type of sandwich", "A printer jam", "A quiet library"],
+    answer: 0,
+  },
+  {
+    q: "“Paper hands” is a joke about someone who…",
+    choices: ["Folds origami", "Sells at the first wobble", "Prints newspapers", "Wears gloves"],
+    answer: 1,
+  },
+  {
+    q: "Before coins, some places used which of these as money?",
+    choices: ["Only glitter", "Shells, salt, or metal scraps", "Wi-Fi passwords", "Signed selfies"],
+    answer: 1,
+  },
+  {
+    q: "DYOR is a reminder to…",
+    choices: ["Do your own research", "Dance on your roof", "Draw your own rocket", "Delete your old receipts"],
+    answer: 0,
+  },
+  {
+    q: "A “whale” in market slang is…",
+    choices: ["A very large holder", "A boat that prints cash", "A type of wallet zipper", "A rainy Tuesday"],
+    answer: 0,
+  },
+  {
+    q: "Why do some bills have tiny serial numbers?",
+    choices: ["To tell copies apart", "To hide a pizza recipe", "To count the clouds", "To name the printer’s cat"],
+    answer: 0,
+  },
+  {
+    q: "FOMO is the feeling that…",
+    choices: ["The soup is cold", "You might miss the exciting thing", "Your shoes are famous", "The printer needs a nap"],
+    answer: 1,
+  },
+];
+
+const RESULTS = [
+  { min: 0, title: "Paper Hands Poet", line: "You felt the vibe, wrote a little verse, and did not pretend it was a trading plan." },
+  { min: 4, title: "Corner Store Philosopher", line: "You know the slang, you know the history, and you still check the receipt." },
+  { min: 6, title: "DYOR Librarian", line: "You read the boring bits. The printer salutes you and offers no hot tips." },
+  { min: 8, title: "Diamond Hands Degen", line: "You caught nearly every joke. Still not advice, still not a vault, still a loud little score." },
+  { min: 9, title: "MUNY Press Prophet", line: "Perfect sheet. The press printed a wink and then went back to being a toy." },
+];
+
+const BADGES = [
+  { id: "catch100", label: "Bill vacuum", hint: "Catch 100 bills" },
+  { id: "print10", label: "Night shift", hint: "Print 10 bills" },
+  { id: "streak7", label: "Week of noise", hint: "Keep a 7-day streak" },
+  { id: "quiz", label: "Quiz kid", hint: "Finish the MUNY quiz" },
+  { id: "spin", label: "First spin", hint: "Spin the printer once" },
+  { id: "post", label: "Wall debut", hint: "Post a bill to the gallery" },
+];
+
+function readJson(key, fallback) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || "null");
+    return value ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Private mode can block storage. The toy still works for this visit.
+  }
+}
+
+function localDate(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function yesterday() {
+  const date = new Date();
+  date.setDate(date.getDate() - 1);
+  return localDate(date);
+}
+
+function hashSeed(text) {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function mulberry32(seed) {
+  let t = seed >>> 0;
+  return () => {
+    t += 0x6d2b79f5;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function pick(rand, list) {
+  return list[Math.floor(rand() * list.length)];
+}
+
+function clientId() {
+  let id = localStorage.getItem(CLIENT_KEY);
+  if (!id) {
+    id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(CLIENT_KEY, id);
+  }
+  return id;
+}
+
+function nickname() {
+  return localStorage.getItem(NICK_KEY) || "";
+}
+
+function validNick(value) {
+  return /^[A-Za-z0-9][A-Za-z0-9 _-]{1,15}$/.test(String(value || "").trim());
+}
+
+function saveNick(value) {
+  localStorage.setItem(NICK_KEY, value);
+}
+
+async function api(path, options) {
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 404) throw new Error("local");
+  if (!response.ok) throw new Error(data.error || "The printer jammed.");
+  return data;
+}
+
+export function mountPlay({ bill, toast, shareHref, reducedMotion }) {
+  const root = document.getElementById("play");
+  if (!root || !bill) return;
+
+  const daily = dailyDrop();
+  let configured = false;
+  let quizIndex = 0;
+  let quizScore = 0;
+  let lastRound = null;
+
+  function stats() {
+    return readJson(STATS_KEY, { caught: 0, printed: 0, posted: 0 });
+  }
+
+  function saveStats(next) {
+    writeJson(STATS_KEY, next);
+  }
+
+  function unlocks() {
+    return new Set(readJson(UNLOCK_KEY, []));
+  }
+
+  function grant(id) {
+    const set = unlocks();
+    if (set.has(id)) return false;
+    set.add(id);
+    writeJson(UNLOCK_KEY, [...set]);
+    bill.refreshCosmetics();
+    return true;
+  }
+
+  function badges() {
+    return new Set(readJson(ACH_KEY, []));
+  }
+
+  function award(id) {
+    const set = badges();
+    if (set.has(id)) return;
+    set.add(id);
+    writeJson(ACH_KEY, [...set]);
+    const badge = BADGES.find((item) => item.id === id);
+    toast(`Trophy unlocked: ${badge?.label || id}`);
+    paintTrophies();
+  }
+
+  function checkBadges() {
+    const current = stats();
+    const dailyState = readJson(DAILY_KEY, {});
+    if (current.caught >= 100) award("catch100");
+    if (current.printed >= 10) award("print10");
+    if ((dailyState.streak || 0) >= 7) award("streak7");
+    if (current.posted >= 1) award("post");
+  }
+
+  function dailyState() {
+    const today = localDate();
+    const saved = readJson(DAILY_KEY, {});
+    if (saved.date !== today) {
+      return {
+        date: today,
+        progress: { gold: 0, caught: 0, score: 0, combo: 0, power: 0 },
+        done: false,
+        streak: saved.lastDone === yesterday() ? saved.streak || 0 : 0,
+        lastDone: saved.lastDone || "",
+      };
+    }
+    return saved;
+  }
+
+  function noteDaily(partial) {
+    const state = dailyState();
+    state.progress.gold += partial.gold || 0;
+    state.progress.caught += partial.caught || 0;
+    state.progress.power += partial.power || 0;
+    state.progress.score = Math.max(state.progress.score, partial.score || 0);
+    state.progress.combo = Math.max(state.progress.combo, partial.combo || 0);
+    const value = state.progress[daily.challenge.stat] || 0;
+    if (!state.done && value >= daily.challenge.target) {
+      state.done = true;
+      state.streak = state.lastDone === yesterday() ? (state.streak || 0) + 1 : 1;
+      state.lastDone = state.date;
+      toast(`Daily drop done. Streak ${state.streak}.`);
+    }
+    writeJson(DAILY_KEY, state);
+    paintDaily();
+    checkBadges();
+  }
+
+  function paintDaily() {
+    const state = dailyState();
+    const value = Math.min(daily.challenge.target, state.progress[daily.challenge.stat] || 0);
+    document.getElementById("dailyDate").textContent = daily.date;
+    document.getElementById("dailyPreset").textContent = daily.presetLabel;
+    document.getElementById("dailyChallenge").textContent = daily.challenge.label;
+    document.getElementById("dailyProgress").textContent = state.done
+      ? "Done for today. The printer is smug."
+      : `${value} / ${daily.challenge.target}`;
+    document.getElementById("dailyStreak").textContent = String(state.streak || 0);
+  }
+
+  function paintTrophies() {
+    const owned = badges();
+    document.getElementById("trophyCase").innerHTML = BADGES.map((badge) => `
+      <article class="trophy ${owned.has(badge.id) ? "won" : ""}">
+        <strong>${badge.label}</strong>
+        <span>${owned.has(badge.id) ? "Unlocked" : badge.hint}</span>
+      </article>
+    `).join("");
+  }
+
+  function paintScores(rows, localOnly) {
+    const list = document.getElementById("scoreList");
+    document.getElementById("scoreNote").textContent = localOnly
+      ? "Your best scores in this browser. The weekly public board wakes up after Eddie adds the Vercel keys."
+      : "This week’s top scores. Bragging rights only. No token prizes.";
+    if (!rows.length) {
+      list.innerHTML = "<li>No scores yet. Catch some MUNY and sign the sheet.</li>";
+      return;
+    }
+    list.innerHTML = rows.map((row, index) => `<li><span>${index + 1}. ${escapeHtml(row.nickname)}</span><strong>${row.score}</strong></li>`).join("");
+  }
+
+  function localScores() {
+    return readJson(LOCAL_SCORES, []).sort((a, b) => b.score - a.score).slice(0, 10);
+  }
+
+  async function refreshScores() {
+    try {
+      const data = await api("/api/scores");
+      configured = Boolean(data.configured);
+      if (!configured) {
+        paintScores(localScores(), true);
+        return;
+      }
+      paintScores(data.scores || [], false);
+    } catch {
+      paintScores(localScores(), true);
+    }
+  }
+
+  function localGallery() {
+    return readJson(LOCAL_GALLERY, []);
+  }
+
+  function paintGallery(bills, localOnly) {
+    document.getElementById("galleryNote").textContent = localOnly
+      ? "This wall lives in this browser until the gallery keys are set in Vercel."
+      : "Public wall. Photos stay off the wall. Likes are for fun.";
+    const grid = document.getElementById("galleryGrid");
+    if (!bills.length) {
+      grid.innerHTML = "<p class=\"fine\">No bills on the wall yet. Print one and post it.</p>";
+      return;
+    }
+    grid.innerHTML = bills.map((item) => `
+      <article class="gallery-card" data-id="${escapeHtml(item.id)}">
+        <img src="${item.thumb}" alt="Bill by ${escapeHtml(item.nickname)}" />
+        <p><strong>${escapeHtml(item.nickname)}</strong> · ${item.likes || 0} likes</p>
+        <div class="form-actions">
+          <button class="btn btn-small" type="button" data-like>Like</button>
+          <button class="btn btn-small btn-ghost" type="button" data-remix>Remix</button>
+          <button class="btn btn-small btn-ghost" type="button" data-report>Report</button>
+        </div>
+      </article>
+    `).join("");
+    grid.querySelectorAll(".gallery-card").forEach((card) => {
+      const item = bills.find((billItem) => billItem.id === card.dataset.id);
+      card.querySelector("[data-remix]").addEventListener("click", () => {
+        bill.applyDesign(item.settings);
+        document.getElementById("print").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
+        toast("Loaded that bill into the maker. Photos stay behind.");
+      });
+      card.querySelector("[data-like]").addEventListener("click", () => likeBill(item, localOnly));
+      card.querySelector("[data-report]").addEventListener("click", () => reportBill(item, localOnly));
+    });
+  }
+
+  async function refreshGallery() {
+    try {
+      const data = await api("/api/gallery");
+      configured = Boolean(data.configured);
+      paintGallery(data.configured ? data.bills || [] : localGallery(), !data.configured);
+    } catch {
+      paintGallery(localGallery(), true);
+    }
+  }
+
+  async function likeBill(item, localOnly) {
+    if (localOnly) {
+      const bills = localGallery().map((billItem) => billItem.id === item.id ? { ...billItem, likes: (billItem.likes || 0) + 1 } : billItem);
+      writeJson(LOCAL_GALLERY, bills);
+      paintGallery(bills, true);
+      return;
+    }
+    try {
+      await api("/api/gallery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "like", id: item.id, clientId: clientId() }),
+      });
+      refreshGallery();
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
+  async function reportBill(item, localOnly) {
+    if (localOnly) {
+      writeJson(LOCAL_GALLERY, localGallery().filter((billItem) => billItem.id !== item.id));
+      paintGallery(localGallery(), true);
+      toast("Removed from this browser’s wall.");
+      return;
+    }
+    try {
+      const data = await api("/api/gallery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "report", id: item.id, clientId: clientId() }),
+      });
+      toast(data.hidden ? "Thanks. That bill left the wall." : "Report saved.");
+      refreshGallery();
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
+  async function postBill() {
+    const nick = (document.getElementById("galleryNick").value || nickname()).trim();
+    if (!validNick(nick)) {
+      toast("Use a short nickname with letters or numbers.");
+      return;
+    }
+    saveNick(nick);
+    const settings = bill.exportDesign();
+    const thumb = bill.renderThumb();
+    const entry = { id: `local-${Date.now()}`, nickname: nick, likes: 0, thumb, settings, at: Date.now() };
+    try {
+      const status = await api("/api/status");
+      if (!status.configured) throw new Error("local");
+      await api("/api/gallery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nickname: nick, settings, thumb, clientId: clientId() }),
+      });
+      toast("Bill posted to the wall.");
+    } catch (error) {
+      if (error.message !== "local" && !String(error.message).includes("Failed to fetch")) {
+        toast(error.message);
+        return;
+      }
+      writeJson(LOCAL_GALLERY, [entry, ...localGallery()].slice(0, 12));
+      toast("Saved to this browser’s wall.");
+    }
+    const current = stats();
+    current.posted += 1;
+    saveStats(current);
+    award("post");
+    refreshGallery();
+  }
+
+  function paintSpin() {
+    const today = localDate();
+    const saved = readJson(SPIN_KEY, {});
+    const button = document.getElementById("spinBtn");
+    const result = document.getElementById("spinResult");
+    if (saved.date === today) {
+      button.disabled = true;
+      result.textContent = `Today’s spin: ${saved.label}. Come back tomorrow for another cosmetic.`;
+    } else {
+      button.disabled = false;
+      result.textContent = "One free spin a day. Cosmetics only. No tokens, no prizes.";
+    }
+  }
+
+  function spin() {
+    const today = localDate();
+    const saved = readJson(SPIN_KEY, {});
+    if (saved.date === today) return;
+    const prize = SPIN_PRIZES[Math.floor(Math.random() * SPIN_PRIZES.length)];
+    const wheel = document.getElementById("spinWheel");
+    const index = SPIN_PRIZES.indexOf(prize);
+    const turn = 360 * 4 + index * (360 / SPIN_PRIZES.length);
+    if (!reducedMotion) wheel.style.transform = `rotate(${turn}deg)`;
+    const finish = () => {
+      if (prize.id !== "cheer") grant(prize.id);
+      writeJson(SPIN_KEY, { date: today, label: prize.label, id: prize.id });
+      award("spin");
+      paintSpin();
+      toast(prize.id === "cheer" ? "The printer cheered. No prize, just noise." : `Unlocked ${prize.label}.`);
+    };
+    if (reducedMotion) finish();
+    else window.setTimeout(finish, 1800);
+  }
+
+  function paintQuiz() {
+    const box = document.getElementById("quizBox");
+    if (quizIndex >= QUIZ.length) {
+      const result = [...RESULTS].reverse().find((item) => quizScore >= item.min) || RESULTS[0];
+      box.innerHTML = `
+        <p class="eyebrow">Your type</p>
+        <h3>${result.title}</h3>
+        <p>${result.line}</p>
+        <p class="fine">You got ${quizScore} of ${QUIZ.length}. This is a joke quiz, not financial advice.</p>
+        <div class="form-actions">
+          <a class="btn btn-buy" id="quizShare" target="_blank" rel="noopener noreferrer" href="${shareHref(`I got ${result.title} on the FunyMuny quiz. Funny money, serious mission.`)}">Share on X</a>
+          <button class="btn btn-ghost" id="quizAgain" type="button">Try again</button>
+        </div>
+      `;
+      document.getElementById("quizAgain").addEventListener("click", () => {
+        quizIndex = 0;
+        quizScore = 0;
+        paintQuiz();
+      });
+      award("quiz");
+      return;
+    }
+    const item = QUIZ[quizIndex];
+    box.innerHTML = `
+      <p class="fine">Question ${quizIndex + 1} of ${QUIZ.length}</p>
+      <h3>${item.q}</h3>
+      <div class="quiz-choices">
+        ${item.choices.map((choice, index) => `<button type="button" data-choice="${index}">${choice}</button>`).join("")}
+      </div>
+    `;
+    box.querySelectorAll("[data-choice]").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (Number(button.dataset.choice) === item.answer) quizScore += 1;
+        quizIndex += 1;
+        paintQuiz();
+      });
+    });
+  }
+
+  document.getElementById("dailyApply").addEventListener("click", () => {
+    bill.applyDesign(daily.preset);
+    document.getElementById("print").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
+    toast("Today’s bill is on the press.");
+  });
+  document.getElementById("spinBtn").addEventListener("click", spin);
+  document.getElementById("postBill").addEventListener("click", postBill);
+  document.getElementById("scoreForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!lastRound) {
+      toast("Finish a catch round first.");
+      return;
+    }
+    const nick = document.getElementById("scoreNick").value.trim();
+    if (!validNick(nick)) {
+      toast("Use a short nickname with letters or numbers.");
+      return;
+    }
+    saveNick(nick);
+    const entry = { nickname: nick, score: lastRound.score, caught: lastRound.caught, at: Date.now() };
+    try {
+      const status = await api("/api/status");
+      if (!status.configured) throw new Error("local");
+      const data = await api("/api/scores", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...lastRound, nickname: nick, clientId: clientId() }),
+      });
+      paintScores(data.scores || [], false);
+      toast("Score posted. Bragging rights only.");
+    } catch (error) {
+      if (error.message !== "local" && !String(error.message).includes("Failed to fetch")) {
+        toast(error.message);
+        return;
+      }
+      writeJson(LOCAL_SCORES, [entry, ...localScores()].slice(0, 20));
+      paintScores(localScores(), true);
+      toast("Score saved in this browser.");
+    }
+  });
+
+  root.querySelectorAll("[data-play-tab]").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      root.querySelectorAll("[data-play-tab]").forEach((el) => el.classList.toggle("on", el === tab));
+      root.querySelectorAll("[data-play-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.playPanel !== tab.dataset.playTab;
+      });
+    });
+  });
+
+  const nick = nickname();
+  if (nick) {
+    document.getElementById("scoreNick").value = nick;
+    document.getElementById("galleryNick").value = nick;
+  }
+
+  paintDaily();
+  paintSpin();
+  paintQuiz();
+  paintTrophies();
+  refreshScores();
+  refreshGallery();
+  checkBadges();
+
+  return {
+    onPrint() {
+      const current = stats();
+      current.printed += 1;
+      saveStats(current);
+      checkBadges();
+    },
+    onCatch(event) {
+      const current = stats();
+      if (event.kind === "bill" || event.kind === "gold") {
+        current.caught += 1;
+        saveStats(current);
+      }
+      noteDaily({
+        gold: event.kind === "gold" ? 1 : 0,
+        caught: event.kind === "bill" || event.kind === "gold" ? 1 : 0,
+        power: event.kind === "magnet" || event.kind === "slow" || event.kind === "double" ? 1 : 0,
+        combo: event.combo,
+        score: event.score,
+      });
+    },
+    onRound(round) {
+      lastRound = round;
+      noteDaily({ score: round.score, combo: round.combo });
+      document.getElementById("scoreHint").textContent = `Last round: ${round.score} fun points. Sign the sheet if you want.`;
+      refreshScores();
+    },
+  };
+}
+
+function dailyDrop() {
+  const date = localDate();
+  const rand = mulberry32(hashSeed(`funymuny-${date}`));
+  const inks = Object.keys(INK_PRESETS).filter((key) => !INK_PRESETS[key].rare);
+  const stamps = STAMP_CHOICES.filter((stamp) => !stamp.rare);
+  const ink = pick(rand, inks);
+  const challenge = pick(rand, CHALLENGES);
+  const preset = {
+    name: "WE THE PEOPLE",
+    face: "DAILY MUNY DROP",
+    graffitiName: "",
+    graffitiOn: false,
+    denom: pick(rand, ["1", "5", "20", "100", "777"]),
+    ink,
+    paper: pick(rand, PAPERS),
+    border: pick(rand, BORDERS),
+    guilloche: pick(rand, GUILLOCHE),
+    guillocheSeed: Math.floor(rand() * 1_000_000),
+    serial: `DAY${date.replaceAll("-", "").slice(2)}`,
+    seal: "both",
+    faceMode: "logo",
+    faceFilter: "none",
+    mascot: "grin",
+    stamps: [{ label: pick(rand, stamps).label, x: 980, y: 180, rot: -0.2 }],
+    graffitiStyle: "spray",
+    graffitiSeed: Math.floor(rand() * 1_000_000),
+    effects: { holo: rand() > 0.5, glitch: rand() > 0.7, halftone: false, watermark: true },
+    watermark: "FUNYMUNY",
+    signature: [],
+  };
+  return {
+    date,
+    challenge,
+    preset,
+    presetLabel: `${INK_PRESETS[ink].label} · ${preset.paper} paper · ${preset.denom} MUNY`,
+  };
+}
+
+function escapeHtml(value) {
+  return String(value || "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  }[char]));
+}

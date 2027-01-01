@@ -9,6 +9,8 @@ export const GRAFFITI_STYLES = {
   bubble: { font: "Sedgwick Ave Display", weight: "400", drips: 0, overspray: 10, outline: true },
   stencil: { font: "IBM Plex Mono", weight: "600", drips: 0, overspray: 8, outline: false },
   ghost: { font: "Permanent Marker", weight: "400", drips: 1, overspray: 16, outline: true },
+  chrome: { font: "IBM Plex Mono", weight: "600", drips: 0, overspray: 6, outline: true },
+  goldtag: { font: "Permanent Marker", weight: "400", drips: 2, overspray: 18, outline: true },
 };
 
 function mulberry32(seed) {

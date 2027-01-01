@@ -64,7 +64,20 @@ const GRAFFITI = [
   ["bubble", "Bubble"],
   ["stencil", "Stencil"],
   ["ghost", "Ghost tag"],
+  ["chrome", "Chrome tag", true],
+  ["goldtag", "Gold marker", true],
 ];
+
+const UNLOCK_KEY = "funymuny-unlocks";
+
+function readUnlocks() {
+  try {
+    const value = JSON.parse(localStorage.getItem(UNLOCK_KEY) || "[]");
+    return new Set(Array.isArray(value) ? value : []);
+  } catch {
+    return new Set();
+  }
+}
 const DENOMS = ["1", "5", "20", "100", "1000000"];
 
 function chipRow(id, items, active) {
@@ -77,7 +90,7 @@ function pick(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-export function bindBillMaker({ logo, toast, shareHref, siteUrl }) {
+export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
   const canvas = document.getElementById("billCanvas");
   const form = document.getElementById("billForm");
   const nameInput = document.getElementById("billName");
@@ -192,9 +205,25 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl }) {
     });
   }
 
-  document.getElementById("inkChips").innerHTML = Object.entries(INK_PRESETS)
-    .map(([value, preset]) => `<button type="button" data-value="${value}" class="${value === "holo" ? "on" : ""}">${preset.label}</button>`)
-    .join("") + `<button type="button" data-value="custom">Custom</button>`;
+  function paintCosmetics() {
+    const unlocks = readUnlocks();
+    document.getElementById("inkChips").innerHTML = Object.entries(INK_PRESETS)
+      .map(([value, preset]) => {
+        const locked = preset.rare && !unlocks.has(`ink:${value}`);
+        return `<button type="button" data-value="${value}" class="${value === state.ink ? "on" : ""}" ${locked ? "disabled" : ""}>${locked ? "Locked · " : ""}${preset.label}</button>`;
+      })
+      .join("") + `<button type="button" data-value="custom" class="${state.ink === "custom" ? "on" : ""}">Custom</button>`;
+    document.getElementById("graffitiStyles").innerHTML = GRAFFITI.map(([value, label, rare]) => {
+      const locked = rare && !unlocks.has(`graffiti:${value}`);
+      return `<button type="button" data-style="${value}" class="${value === state.graffitiStyle ? "on" : ""}" ${locked ? "disabled" : ""}>${locked ? "Locked · " : ""}${label}</button>`;
+    }).join("");
+    document.getElementById("stampChoices").innerHTML = STAMP_CHOICES.map((stamp) => {
+      const locked = stamp.rare && !unlocks.has(`stamp:${stamp.id}`);
+      return `<button type="button" data-stamp="${stamp.label}" ${locked ? "disabled" : ""}>${locked ? "Locked · " : ""}${stamp.label}</button>`;
+    }).join("");
+  }
+
+  paintCosmetics();
   document.getElementById("paperChips").outerHTML = chipRow("paperChips", PAPERS, state.paper);
   document.getElementById("borderChips").outerHTML = chipRow("borderChips", BORDERS, state.border);
   document.getElementById("guillocheChips").outerHTML = chipRow("guillocheChips", GUILLOCHE, state.guilloche);
@@ -202,14 +231,8 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl }) {
   document.getElementById("faceModeChips").outerHTML = chipRow("faceModeChips", FACE_MODES, state.faceMode);
   document.getElementById("filterChips").outerHTML = chipRow("filterChips", FILTERS, state.faceFilter);
   document.getElementById("mascotChips").outerHTML = chipRow("mascotChips", MASCOTS, state.mascot);
-  document.getElementById("graffitiStyles").innerHTML = GRAFFITI.map(
-    ([value, label]) => `<button type="button" data-style="${value}" class="${value === "spray" ? "on" : ""}">${label}</button>`,
-  ).join("");
   document.getElementById("denomChips").innerHTML = DENOMS.map(
     (value) => `<button type="button" data-denom="${value}" class="${value === "100" ? "on" : ""}">${value === "1000000" ? "1,000,000" : value}</button>`,
-  ).join("");
-  document.getElementById("stampChoices").innerHTML = STAMP_CHOICES.map(
-    (stamp) => `<button type="button" data-stamp="${stamp.label}">${stamp.label}</button>`,
   ).join("");
 
   form.querySelectorAll("[data-tab]").forEach((tab) => {
@@ -230,6 +253,9 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl }) {
     }
     syncPickers();
     photoCacheKey = "";
+  });
+  document.getElementById("inkChips").addEventListener("click", (event) => {
+    if (event.target.closest("button")?.disabled) toast("Spin the printer to unlock that ink");
   });
   bindChips("paperChips", "paper");
   bindChips("borderChips", "border");
@@ -440,7 +466,8 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl }) {
   });
 
   document.getElementById("randomBill").addEventListener("click", () => {
-    state.ink = pick(Object.keys(INK_PRESETS));
+    const unlocks = readUnlocks();
+    state.ink = pick(Object.keys(INK_PRESETS).filter((key) => !INK_PRESETS[key].rare || unlocks.has(`ink:${key}`)));
     state.paper = pick(PAPERS)[0];
     state.border = pick(BORDERS)[0];
     state.guilloche = pick(GUILLOCHE)[0];
@@ -451,7 +478,7 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl }) {
     state.faceFilter = pick(FILTERS)[0];
     state.mascot = pick(MASCOTS)[0];
     state.serial = billSerial();
-    state.graffitiStyle = pick(GRAFFITI)[0];
+    state.graffitiStyle = pick(GRAFFITI.filter((item) => !item[2] || readUnlocks().has(`graffiti:${item[0]}`)))[0];
     state.graffitiSeed = Math.floor(Math.random() * 1_000_000_000);
     state.effects = {
       holo: Math.random() > 0.5,
@@ -495,6 +522,7 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl }) {
     draw();
     try {
       await downloadCanvas(canvas, `funymuny-${state.serial}.png`);
+      onPrint?.();
       toast("Bill downloaded");
     } catch {
       toast("Could not download the bill");
@@ -524,6 +552,111 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl }) {
     window.open(share.href, "_blank", "noopener,noreferrer");
   });
 
+  function syncForm() {
+    nameInput.value = nameInput.value;
+    serialInput.value = state.serial;
+    customDenom.value = DENOMS.includes(state.denom) ? "" : state.denom;
+    document.getElementById("watermarkText").value = state.watermark;
+    graffitiOn.checked = Boolean(state.graffitiOn);
+    setChip(document.getElementById("inkChips"), state.ink);
+    setChip(document.getElementById("paperChips"), state.paper);
+    setChip(document.getElementById("borderChips"), state.border);
+    setChip(document.getElementById("guillocheChips"), state.guilloche);
+    setChip(document.getElementById("sealChips"), state.seal);
+    setChip(document.getElementById("faceModeChips"), state.faceMode);
+    setChip(document.getElementById("filterChips"), state.faceFilter);
+    setChip(document.getElementById("mascotChips"), state.mascot);
+    document.querySelectorAll("#denomChips button").forEach((el) => el.classList.toggle("on", el.dataset.denom === state.denom));
+    document.querySelectorAll("#graffitiStyles button").forEach((el) => el.classList.toggle("on", el.dataset.style === state.graffitiStyle));
+    document.getElementById("holoFx").checked = state.effects.holo;
+    document.getElementById("glitchFx").checked = state.effects.glitch;
+    document.getElementById("halftoneFx").checked = state.effects.halftone;
+    document.getElementById("watermarkFx").checked = state.effects.watermark;
+    syncPickers();
+    photoCacheKey = "";
+    draw();
+  }
+
+  function exportDesign() {
+    draw();
+    return {
+      name: nameInput.value.slice(0, 28),
+      face: faceInput.value.slice(0, 42),
+      graffitiName: graffitiInput.value.slice(0, 22),
+      graffitiOn: graffitiOn.checked,
+      denom: state.denom,
+      ink: state.ink,
+      primary: state.primary,
+      secondary: state.secondary,
+      accent: state.accent,
+      paper: state.paper,
+      border: state.border,
+      guilloche: state.guilloche,
+      guillocheSeed: state.guillocheSeed,
+      serial: state.serial,
+      seal: state.seal,
+      faceMode: state.faceMode === "photo" ? "logo" : state.faceMode,
+      faceFilter: state.faceFilter,
+      mascot: state.mascot,
+      stamps: state.stamps.slice(0, 12),
+      graffitiStyle: state.graffitiStyle,
+      graffitiSeed: state.graffitiSeed,
+      effects: { ...state.effects },
+      watermark: state.watermark,
+      signature: state.signature.slice(0, 24),
+    };
+  }
+
+  function applyDesign(design) {
+    if (!design || typeof design !== "object") return;
+    nameInput.value = String(design.name || "WE THE PEOPLE").slice(0, 28);
+    faceInput.value = String(design.face || "IN FUN WE TRUST").slice(0, 42);
+    graffitiInput.value = String(design.graffitiName || "").slice(0, 22);
+    state.denom = String(design.denom || "100").slice(0, 12);
+    state.ink = INK_PRESETS[design.ink] || design.ink === "custom" ? design.ink : "holo";
+    state.primary = design.primary || state.primary;
+    state.secondary = design.secondary || state.secondary;
+    state.accent = design.accent || state.accent;
+    state.paper = design.paper || state.paper;
+    state.border = design.border || state.border;
+    state.guilloche = design.guilloche || state.guilloche;
+    state.guillocheSeed = Number(design.guillocheSeed) || state.guillocheSeed;
+    state.serial = String(design.serial || state.serial).slice(0, 16);
+    state.seal = design.seal || state.seal;
+    state.faceMode = design.faceMode === "photo" ? "logo" : design.faceMode || "text";
+    state.faceFilter = design.faceFilter || "none";
+    state.mascot = design.mascot || "grin";
+    state.stamps = Array.isArray(design.stamps) ? design.stamps.slice(0, 12) : [];
+    state.graffitiStyle = design.graffitiStyle || "spray";
+    state.graffitiSeed = Number(design.graffitiSeed) || state.graffitiSeed;
+    state.effects = {
+      holo: Boolean(design.effects?.holo),
+      glitch: Boolean(design.effects?.glitch),
+      halftone: Boolean(design.effects?.halftone),
+      watermark: design.effects?.watermark !== false,
+    };
+    state.watermark = String(design.watermark || "FUNYMUNY").slice(0, 18);
+    state.signature = Array.isArray(design.signature) ? design.signature : [];
+    state.graffitiOn = Boolean(design.graffitiOn);
+    state.photo = null;
+    state.photoSource = null;
+    paintCosmetics();
+    syncForm();
+  }
+
+  function renderThumb() {
+    const previous = state.faceMode;
+    if (state.faceMode === "photo") state.faceMode = "logo";
+    draw();
+    const thumb = document.createElement("canvas");
+    thumb.width = 420;
+    thumb.height = 192;
+    thumb.getContext("2d").drawImage(canvas, 0, 0, 420, 192);
+    state.faceMode = previous;
+    draw();
+    return thumb.toDataURL("image/jpeg", 0.62);
+  }
+
   syncPickers();
   draw();
   return {
@@ -536,5 +669,9 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl }) {
         serial: state.serial,
       };
     },
+    exportDesign,
+    applyDesign,
+    renderThumb,
+    refreshCosmetics: paintCosmetics,
   };
 }

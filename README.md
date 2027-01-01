@@ -27,6 +27,19 @@ Edit `src/config.js`:
 
 The roadmap lists two planned items: Q1 2027 coffee-shop rewards in `$FM`, and March 2027 `$FM` staking. Staking is marked in testing / testnet beta. It is being tested and is not live yet. The staking panel is a demo explainer only. It does not lock real tokens, and it shows no APY, no payout, and no price.
 
+## Play
+
+The Play section holds the daily MUNY drop, weekly catch-game scores, the bill wall, a once-a-day cosmetic spin, a joke quiz, and a trophy case. Daily streaks, spins, quiz progress, and trophies stay in the browser. Scores and gallery posts are for fun. There are no token prizes.
+
+The public weekly board and bill wall need a Redis store. Until those keys exist, both fall back to this browser only.
+
+Add either pair in the Vercel project settings, then redeploy:
+
+- `KV_REST_API_URL` and `KV_REST_API_TOKEN` from Vercel KV
+- or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` from Upstash Redis
+
+Do not commit the values. The serverless routes are `/api/status`, `/api/scores`, and `/api/gallery`.
+
 ## Press game
 
 The press section is a 45-second catch game. Falling bills use the full `$FM` logo, flutter as they drop, and ramp up with rugs and power-ups. Scores stay in the browser for fun. There is no wallet and no token reward.
