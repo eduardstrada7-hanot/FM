@@ -447,7 +447,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion }) {
     const result = document.getElementById("spinResult");
     if (saved.date === today) {
       button.disabled = true;
-      result.textContent = `Today’s spin: ${saved.label}. Come back tomorrow for another cosmetic.`;
+      result.textContent = `Today’s spin: ${saved.label}. One cosmetic spin per local day.`;
     } else {
       button.disabled = false;
       result.textContent = "One free spin a day. Cosmetics only. No tokens, no prizes.";
@@ -554,12 +554,16 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion }) {
     }
   });
 
-  root.querySelectorAll("[data-play-tab]").forEach((tab) => {
+  const playBody = root.querySelector(".section-body") || root;
+  playBody.querySelectorAll("[data-play-tab]").forEach((tab) => {
     tab.addEventListener("click", () => {
-      root.querySelectorAll("[data-play-tab]").forEach((el) => el.classList.toggle("on", el === tab));
-      root.querySelectorAll("[data-play-panel]").forEach((panel) => {
+      playBody.querySelectorAll("[data-play-tab]").forEach((el) => el.classList.toggle("on", el === tab));
+      playBody.querySelectorAll("[data-play-panel]").forEach((panel) => {
         panel.hidden = panel.dataset.playPanel !== tab.dataset.playTab;
       });
+      const tabs = tab.parentElement;
+      const left = tab.offsetLeft - (tabs.clientWidth - tab.offsetWidth) / 2;
+      tabs.scrollTo({ left: Math.max(0, left), behavior: reducedMotion ? "auto" : "smooth" });
     });
   });
 

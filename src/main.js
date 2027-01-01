@@ -208,7 +208,7 @@ async function boot() {
   const playApi = mountPlay({ bill, toast, shareHref, reducedMotion });
   document.getElementById("postBillMaker")?.addEventListener("click", () => {
     document.getElementById("play").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
-    document.querySelector('[data-play-tab="gallery"]')?.click();
+    document.querySelector('#play .section-body [data-play-tab="gallery"]')?.click();
     document.getElementById("postBill")?.click();
   });
   mountPressGame({

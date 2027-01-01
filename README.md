@@ -13,7 +13,7 @@ npm run dev
 
 1. Import `https://github.com/eduardstrada7-hanot/FM` in Vercel.
 2. Use the Vite framework preset. The build command is `npm run build` and the output directory is `dist`.
-3. No environment variables are needed. Deploy from `main`.
+3. Deploy from `main`. The site works with no environment variables. The weekly leaderboard and public bill wall stay local until the optional Redis keys below are set.
 
 ## Config
 

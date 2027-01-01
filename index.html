@@ -526,7 +526,20 @@
 
           <div class="panel play-panel" data-play-panel="spin" hidden>
             <h3>Spin the printer</h3>
-            <div class="spin-wheel" id="spinWheel" aria-hidden="true"></div>
+            <div class="spin-stage">
+              <div class="spin-pointer" aria-hidden="true"></div>
+              <div class="spin-wheel" id="spinWheel" aria-hidden="true"></div>
+            </div>
+            <ul class="spin-prizes" aria-label="Cosmetic spins">
+              <li>Midnight ink</li>
+              <li>Candy foil</li>
+              <li>BRRR stamp</li>
+              <li>Streak stamp</li>
+              <li>Fresh stamp</li>
+              <li>Chrome tag</li>
+              <li>Gold marker</li>
+              <li>Printer cheer</li>
+            </ul>
             <p id="spinResult">One free spin a day. Cosmetics only. No tokens, no prizes.</p>
             <button class="btn btn-buy" id="spinBtn" type="button">Spin once</button>
           </div>
