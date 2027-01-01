@@ -948,11 +948,16 @@ body.reduced-motion .scanlines { display: none; }
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
   }
-  #play { padding-bottom: 140px; }
-  #play .section-head { margin-bottom: 16px; }
-  #play .section-head h2 { font-size: 2rem; }
-  #play .section-lede { font-size: 0.95rem; }
-  .play-panel { padding-bottom: 36px; }
+  #play { padding-top: 28px; padding-bottom: 150px; }
+  #play .section-head { margin-bottom: 12px; }
+  #play .section-head h2 { font-size: 1.7rem; }
+  #play .section-lede { font-size: 0.92rem; }
+  .play-tabs { scrollbar-width: none; }
+  .play-tabs::-webkit-scrollbar { display: none; }
+  .play-panel { padding-bottom: 88px; }
+  .spin-stage { width: min(168px, 52vw); margin-top: 8px; }
+  .spin-wheel { width: 100%; }
+  .spin-prizes { margin-bottom: 8px; }
   .play-panel .btn, .play-panel a.btn, .quiz-choices button, .gallery-card button, #spinBtn, #postBill, #scoreForm, #dailyApply {
     scroll-margin-bottom: 120px;
   }
