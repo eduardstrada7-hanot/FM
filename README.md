@@ -27,6 +27,10 @@ Edit `src/config.js`:
 
 The roadmap lists two planned items: Q1 2027 coffee-shop rewards in `$FM`, and March 2027 `$FM` staking. Staking is marked in testing / testnet beta. It is being tested and is not live yet. The staking panel is a demo explainer only. It does not lock real tokens, and it shows no APY, no payout, and no price.
 
+## Press game
+
+The press section is a 45-second catch game. Falling bills use the full `$FM` logo. Scores stay in the browser for fun. There is no wallet and no token reward.
+
 ## Bills
 
 People download a personalized bill. The default name on the bill is We the People. The holder’s name prints in banknote type, face text stays on the bill face, and a separate graffiti name can be sprayed across the note. An empty graffiti name uses the name on the bill. The downloaded PNG includes all three.

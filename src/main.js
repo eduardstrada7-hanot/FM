@@ -6,6 +6,7 @@ import { createScene } from "./scene.js";
 import { createPuzzles } from "./puzzle.js";
 import { loadGraffitiFonts } from "./graffiti.js";
 import { bindStaking } from "./staking.js";
+import { mountPressGame } from "./press-game.js";
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lowPower =
@@ -284,19 +285,6 @@ function bindBill(logo) {
 }
 
 function bindPress(scene) {
-  let count = 0;
-  const slot = document.getElementById("pressSlot");
-  const countEl = document.getElementById("printCount");
-  document.getElementById("printBtn").addEventListener("click", () => {
-    count += 1;
-    countEl.textContent = String(count);
-    const bill = document.createElement("div");
-    bill.className = "mini-bill";
-    bill.textContent = "$FM";
-    slot.append(bill);
-    window.setTimeout(() => bill.remove(), 900);
-    scene?.spawnRain(8);
-  });
   const toggle = document.getElementById("rainToggle");
   toggle.addEventListener("click", () => {
     const paused = toggle.getAttribute("aria-pressed") === "true";
@@ -325,6 +313,7 @@ async function boot() {
   await loadGraffitiFonts();
   bindStaking({ reducedMotion });
   const logo = await loadImage("/fm-logo.webp");
+  mountPressGame({ logo, reducedMotion, shareHref });
   const bill = bindBill(logo);
   if (CONFIG.MINT_ENABLED) {
     const { bindMint } = await import("./mint.js");

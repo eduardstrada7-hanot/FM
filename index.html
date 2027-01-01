@@ -274,21 +274,36 @@
           <div class="section-head">
             <p class="eyebrow">A use for the joke</p>
             <h2>Hit the press. Make it rain MUNY.</h2>
-            <p class="section-lede">A toy printer. The bills are pictures. They will not pay the bus fare.</p>
+            <p class="section-lede">A toy press and a 45-second catch game. The bills are pictures. They will not pay the bus fare, and the score is not a token reward.</p>
           </div>
-          <div class="press panel tilt">
-            <div class="press-machine" id="pressMachine">
-              <div class="press-slot" id="pressSlot"></div>
-              <button class="btn btn-buy" id="printBtn" type="button">PRINT MUNY</button>
-              <p class="press-count">Bills printed this visit: <strong id="printCount">0</strong></p>
+          <div class="press-game panel" id="pressGame">
+            <div class="press-hud" aria-live="polite">
+              <p>Score <strong id="pressScore">0</strong></p>
+              <p>Time <strong id="pressTime">45</strong></p>
+              <p>Combo <strong id="pressCombo">x1</strong></p>
+              <p>Best <strong id="pressBest">0</strong></p>
             </div>
-            <div class="press-copy">
-              <p>
-                Every click kicks a fresh fake note out of the slot. Tap the hero bill for a bigger storm.
-                Treat the counter like a high score, not a portfolio.
-              </p>
-              <button class="btn btn-ghost" id="rainToggle" type="button" aria-pressed="true">Pause floating MUNY</button>
+            <div class="press-stage" id="pressStage">
+              <canvas id="pressCanvas" aria-label="Catch the falling FunyMuny bills"></canvas>
+              <div class="press-overlay" id="pressStart">
+                <p class="eyebrow">Press game</p>
+                <h3>Catch the rain. Dodge the rugs.</h3>
+                <p>Forty-five seconds. Real $FM bills score. Golden ones score more. Rugs look official and are not. On a phone, slide the wallet. On a desk, click the bills. Best score stays in this browser.</p>
+                <button class="btn btn-buy" id="pressStartBtn" type="button">Start the rain</button>
+              </div>
+              <div class="press-overlay" id="pressOver" hidden>
+                <p class="eyebrow">Round over</p>
+                <h3>The press clocked out</h3>
+                <p id="pressFinal">Score saved for fun only.</p>
+                <div class="form-actions">
+                  <button class="btn btn-buy" id="pressAgain" type="button">Play again</button>
+                  <a class="btn btn-ghost" id="pressShare" href="#" target="_blank" rel="noopener noreferrer">Share score on X</a>
+                </div>
+              </div>
+              <p class="press-pause" id="pressPause" hidden>Paused. The rain waits until you look back.</p>
             </div>
+            <p class="fine" id="pressStatus">No wallet. No payout. Just a loud little high score.</p>
+            <button class="btn btn-ghost" id="rainToggle" type="button" aria-pressed="true">Pause floating MUNY</button>
           </div>
         </div>
       </section>
