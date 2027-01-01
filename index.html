@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>FunyMuny $FM — the official token of Happyworld</title>
+    <meta
+      name="description"
+      content="FunyMuny ($FM) is the official community token of Happyworld: funny money with a serious mission for communities everywhere. The glitch-stripe coin art is the $FM logo and token image. A meme/community token, not an investment. Buying FM does not fund Happyworld causes or donations."
+    />
+    <meta name="theme-color" content="#07061a" />
+    <meta property="og:title" content="FunyMuny" />
+    <meta property="og:description" content="The official token of Happyworld. Funny money with a serious mission. A community token, not an investment." />
+    <meta property="og:image" content="/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="FunyMuny" />
+    <meta name="twitter:image" content="/og.jpg" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" />
+    <link rel="icon" href="/favicon.png" sizes="64x64" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;600&family=Permanent+Marker&family=Rock+Salt&family=Rubik+Spray+Paint&family=Rubik+Wet+Paint&family=Sedgwick+Ave+Display&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <canvas id="webgl" aria-hidden="true"></canvas>
+    <div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
+    <div class="scanlines" aria-hidden="true"></div>
+    <div class="scroll-meter" aria-hidden="true"><span id="scrollMeter"></span></div>
+
+    <header class="nav" id="top">
+      <a class="brand" href="#top">
+        <img src="/fm-logo-256.webp" width="40" height="40" alt="FunyMuny $FM logo" />
+        <span>Funy<em>Muny</em></span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#lore">Lore</a>
+        <a href="#world">World</a>
+        <a href="#buy">How to buy</a>
+        <a href="#print">Print MUNY</a>
+      </nav>
+      <a class="btn btn-small buy-link" data-buy href="https://www.solada.fun/coin/fm-2" target="_blank" rel="noopener noreferrer">Buy $FM</a>
+      <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="mobileNav">Menu</button>
+      <nav class="mobile-nav" id="mobileNav" hidden>
+        <a href="#lore">Lore</a>
+        <a href="#world">FunyMuny for the World</a>
+        <a href="#buy">How to buy</a>
+        <a href="#print">Print MUNY</a>
+        <a href="#stickers">Stickers</a>
+        <a href="#community">Community</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="dot"></span> Funny money · serious mission · everywhere</p>
+          <a class="holo-badge" href="https://happyworldzce.vercel.app" target="_blank" rel="noopener noreferrer">The official token of Happyworld</a>
+          <h1>
+            <span class="glitch" data-text="FunyMuny">FunyMuny</span>
+            <span class="ticker">$FM</span>
+          </h1>
+          <p class="tagline">“Federally reserved and printed MUNY.”</p>
+          <p class="lede">
+            The people’s money printer, with a wink and a work order.
+            Spin the $FM token, print a note with your name on it, and see the planned programs
+            that want the joke to leave every block cleaner than it found it.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-buy buy-link" data-buy href="https://www.solada.fun/coin/fm-2" target="_blank" rel="noopener noreferrer">
+              Buy on Solada
+            </a>
+            <a class="btn btn-ghost" href="#world">See the world plans</a>
+          </div>
+          <div class="ca-card tilt" id="assetCard">
+            <div>
+              <p class="ca-kicker">Asset id</p>
+              <p class="ca-value" id="assetDisplay">100d68…10464d</p>
+            </div>
+            <button class="btn btn-small" id="copyAsset" type="button">Copy asset id</button>
+          </div>
+          <p class="fine">A meme and community token, not an investment. Buying $FM does not fund Happyworld causes or donations.</p>
+        </div>
+
+        <div class="hero-stage" id="heroStage">
+          <img
+            class="hero-fallback"
+            id="heroFallback"
+            src="/fm-logo.webp"
+            srcset="/fm-logo-512.webp 512w, /fm-logo.webp 1024w"
+            sizes="(max-width: 800px) 72vw, 380px"
+            width="1024"
+            height="1024"
+            alt="FunyMuny $FM token image: full glitch-stripe square with two pastel diamond coins"
+          />
+          <button class="coin-hit" id="coinHit" type="button" aria-label="Spin or tap the $FM token to make it rain MUNY"></button>
+          <p class="hero-caption" id="heroHint">Drag to spin the $FM token · tap to rain MUNY</p>
+        </div>
+      </section>
+
+      <section class="section puzzle" id="lore" data-puzzle>
+        <div class="puzzle-layer" aria-hidden="true"></div>
+        <div class="section-body">
+          <div class="section-head">
+            <p class="eyebrow">What FunyMuny is</p>
+            <h2>Funny money with a serious mission</h2>
+            <p class="section-lede">The printer goes brrr. FunyMuny is the official token of <a href="https://happyworldzce.vercel.app" target="_blank" rel="noopener noreferrer">Happyworld</a>, Eddie’s community and causes project.</p>
+          </div>
+          <div class="lore-grid">
+            <article class="panel tilt">
+              <h3>The joke is loud on purpose</h3>
+              <p>
+                FunyMuny is meme cash and a community token. The launchpad line “federally reserved and printed MUNY” is a bit,
+                not a bureau. No mint, no treasury seal, no official backing. If a bill looks too serious,
+                check the footer: it should still be laughing.
+              </p>
+            </article>
+            <article class="panel tilt">
+              <h3>The mission is not a punchline</h3>
+              <p>
+                Under the glitter, FunyMuny wants real change and prettier blocks in communities everywhere.
+                Cleanup, gardens, local shop love, full fridges, and new bills drawn by community artists
+                are planned programs. They are coming work, not a victory lap.
+              </p>
+            </article>
+            <article class="panel tilt">
+              <h3>Happyworld’s community token</h3>
+              <p>
+                FunyMuny is the official token of Happyworld. Visit
+                <a href="https://happyworldzce.vercel.app" target="_blank" rel="noopener noreferrer">happyworldzce.vercel.app</a>
+                for that project. Holding or buying $FM does not fund Happyworld causes or donations.
+                Giving, if you choose to give, happens on Happyworld’s own site.
+              </p>
+            </article>
+          </div>
+          <ul class="ticker-strip" aria-hidden="true">
+            <li>FUNNY MONEY</li>
+            <li>SERIOUS MISSION</li>
+            <li>$FM</li>
+            <li>HAPPYWORLD</li>
+            <li>PRINT CHANGE</li>
+            <li>NOT LEGAL TENDER</li>
+            <li>DYOR</li>
+            <li>PRINTED MUNY</li>
+            <li>FUNNY MONEY</li>
+            <li>SERIOUS MISSION</li>
+            <li>$FM</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section puzzle" id="world" data-puzzle>
+        <div class="puzzle-layer" aria-hidden="true"></div>
+        <div class="section-body">
+          <div class="section-head">
+            <p class="eyebrow">FunyMuny for the World</p>
+            <h2>Make every block so fresh it needs a new bill</h2>
+            <p class="section-lede">
+              Five planned programs for any community. None of these are finished projects, and none of them come with a scoreboard yet.
+              Drag the globe, tap a pin, or flip a card. The work starts when people do.
+            </p>
+          </div>
+
+          <div class="world-layout">
+            <div class="world-globe panel" id="worldMap">
+              <p class="map-kicker">Stylized globe · not a survey map</p>
+              <canvas id="worldGlobe" width="420" height="420" aria-label="Interactive globe with pins for planned FunyMuny programs"></canvas>
+              <p class="map-note" id="mapNote">Drag the globe. Tap a pin to open that planned program.</p>
+            </div>
+
+            <div class="world-cards" id="worldCards"></div>
+          </div>
+
+          <div class="involve panel tilt">
+            <div>
+              <p class="eyebrow">Get involved</p>
+              <h3>Shops, volunteers, artists: the printer has a suggestion box</h3>
+              <p>
+                If you run a local shop, food truck, or barber chair, want to clean a block,
+                restock a fridge, or draw the next MUNY, say hello. Programs are planned.
+                Showing up is how they become real.
+              </p>
+            </div>
+            <a class="btn btn-buy" id="contactCta" href="#community">Get involved</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section puzzle" id="buy" data-puzzle>
+        <div class="puzzle-layer" aria-hidden="true"></div>
+        <div class="section-body">
+          <div class="section-head">
+            <p class="eyebrow">How to buy</p>
+            <h2>Three steps, zero wallet connection on this site</h2>
+            <p class="section-lede">
+              FunyMuny trades against NIGHT on Solada. We do not touch your keys.
+              You buy on the official coin page, then go print something ridiculous.
+            </p>
+          </div>
+          <ol class="steps">
+            <li class="panel tilt">
+              <span class="step-num">01</span>
+              <h3>Open a Cardano wallet</h3>
+              <p>Eternl, Lace, or Vespr all know how to hold native tokens. Write the recovery phrase down yourself. FunyMuny will never DM you for it. The printer does not do customer support via seed phrase.</p>
+            </li>
+            <li class="panel tilt">
+              <span class="step-num">02</span>
+              <h3>Get NIGHT</h3>
+              <p>
+                Fund the wallet with ADA, keep a little extra for fees, then swap ADA for NIGHT
+                on a Cardano exchange, or buy NIGHT where it is listed and withdraw to your Cardano address.
+                Check the token id on the swap screen before you sign.
+              </p>
+            </li>
+            <li class="panel tilt">
+              <span class="step-num">03</span>
+              <h3>Buy FM on Solada</h3>
+              <p>
+                Open the official FunyMuny page, connect your wallet there, and buy $FM with NIGHT.
+                Confirm the page is solada.fun before you trade. Then come back and make it rain.
+              </p>
+              <a class="btn btn-buy buy-link" data-buy href="https://www.solada.fun/coin/fm-2" target="_blank" rel="noopener noreferrer">Open the Solada coin page</a>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section puzzle" id="graduation" data-puzzle>
+        <div class="puzzle-layer" aria-hidden="true"></div>
+        <div class="section-body">
+          <div class="section-head">
+            <p class="eyebrow">The next print run</p>
+            <h2>Graduation is a launchpad goal, not a fortune cookie</h2>
+          </div>
+          <div class="grad panel tilt">
+            <div class="grad-copy">
+              <p>
+                Solada coins that trade against NIGHT are set to graduate to Minswap once
+                <strong>36.0K NIGHT</strong> is raised. That is the launchpad’s published rule.
+                Live raised amounts, holders, and price move constantly, so this page does not freeze them.
+              </p>
+              <p>
+                Watch the real meter on Solada. Early coins can stall, dump, or go quiet.
+                Graduation is a venue change. It is not a promise that your MUNY buys a yacht,
+                a garden, or even a snack.
+              </p>
+              <a class="btn btn-buy buy-link" data-buy href="https://www.solada.fun/coin/fm-2" target="_blank" rel="noopener noreferrer">See live progress on Solada</a>
+            </div>
+            <div class="grad-visual" aria-hidden="true">
+              <div class="vault">
+                <div class="vault-fill"></div>
+                <div class="vault-label">
+                  <span>Solada curve</span>
+                  <strong>36.0K NIGHT</strong>
+                  <em>goal to Minswap</em>
+                </div>
+              </div>
+              <div class="grad-track">
+                <span>Launch</span>
+                <span>Live meter on Solada</span>
+                <span>Minswap</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section puzzle" id="press" data-puzzle>
+        <div class="puzzle-layer" aria-hidden="true"></div>
+        <div class="section-body">
+          <div class="section-head">
+            <p class="eyebrow">A use for the joke</p>
+            <h2>Hit the press. Make it rain MUNY.</h2>
+            <p class="section-lede">A toy printer. The bills are pictures. They will not pay the bus fare.</p>
+          </div>
+          <div class="press panel tilt">
+            <div class="press-machine" id="pressMachine">
+              <div class="press-slot" id="pressSlot"></div>
+              <button class="btn btn-buy" id="printBtn" type="button">PRINT MUNY</button>
+              <p class="press-count">Bills printed this visit: <strong id="printCount">0</strong></p>
+            </div>
+            <div class="press-copy">
+              <p>
+                Every click kicks a fresh fake note out of the slot. Tap the hero bill for a bigger storm.
+                Treat the counter like a high score, not a portfolio.
+              </p>
+              <button class="btn btn-ghost" id="rainToggle" type="button" aria-pressed="true">Pause floating MUNY</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section puzzle" id="print" data-puzzle>
+        <div class="puzzle-layer" aria-hidden="true"></div>
+        <div class="section-body">
+          <div class="section-head">
+            <p class="eyebrow">Print your own MUNY</p>
+            <h2>Put your name on a FunyMuny bill</h2>
+            <p class="section-lede">
+              Type a name, pick a denomination, download the note, and share it.
+              The default note says We the People. The holder’s name stays in banknote type.
+              A separate graffiti name can be sprayed all over the bill.
+              This is the toy version of Print the next MUNY, the planned community art contest.
+            </p>
+          </div>
+          <div class="printer-layout">
+            <form class="panel printer-form tilt" id="billForm">
+              <label>
+                Name on the bill
+                <input id="billName" name="name" maxlength="28" value="WE THE PEOPLE" autocomplete="nickname" />
+              </label>
+              <label>
+                Face text
+                <input id="billFace" name="face" maxlength="42" value="IN FUN WE TRUST" />
+              </label>
+              <label>
+                Graffiti name
+                <input id="billGraffiti" name="graffiti" maxlength="22" value="" placeholder="Same as the name on the bill" autocomplete="off" />
+              </label>
+              <div class="graffiti-box" id="graffitiBox">
+                <label class="graffiti-toggle">
+                  <input id="graffitiOn" type="checkbox" />
+                  Spray the graffiti name all over the bill
+                </label>
+                <div id="graffitiControls" hidden>
+                  <fieldset>
+                    <legend>Graffiti look</legend>
+                    <div class="chips" id="graffitiStyles">
+                      <button type="button" data-style="spray" class="on">Fat cap</button>
+                      <button type="button" data-style="drip">Wet paint</button>
+                      <button type="button" data-style="marker">Marker tag</button>
+                      <button type="button" data-style="throwie">Throw-up</button>
+                    </div>
+                  </fieldset>
+                  <button class="btn btn-ghost" id="graffitiRemix" type="button">Remix the tags</button>
+                </div>
+              </div>
+              <fieldset>
+                <legend>Denomination</legend>
+                <div class="chips" id="denomChips">
+                  <button type="button" data-denom="1">1</button>
+                  <button type="button" data-denom="5">5</button>
+                  <button type="button" data-denom="10">10</button>
+                  <button type="button" data-denom="20">20</button>
+                  <button type="button" data-denom="50">50</button>
+                  <button type="button" data-denom="100" class="on">100</button>
+                  <button type="button" data-denom="500">500</button>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Ink</legend>
+                <div class="chips" id="inkChips">
+                  <button type="button" data-ink="holo" class="on">Holo</button>
+                  <button type="button" data-ink="night">Night</button>
+                  <button type="button" data-ink="lime">Lime riot</button>
+                </div>
+              </fieldset>
+              <div class="form-actions">
+                <button class="btn btn-buy" id="downloadBill" type="button">Download bill</button>
+                <a class="btn btn-ghost" id="shareBill" href="#" target="_blank" rel="noopener noreferrer">Share on X</a>
+              </div>
+              <p class="fine">Downloads a PNG of your note, graffiti included when that mode is on. Sharing uses that same picture when the browser can send a file, and otherwise opens X with a post about $FM and this site. NFT minting coming later.</p>
+            </form>
+            <div class="bill-stage tilt">
+              <canvas id="billCanvas" width="1400" height="640" aria-label="Preview of your FunyMuny bill"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section puzzle" id="stickers" data-puzzle>
+        <div class="puzzle-layer" aria-hidden="true"></div>
+        <div class="section-body">
+          <div class="section-head">
+            <p class="eyebrow">Meme gallery</p>
+            <h2>Stickers loud enough for any pole</h2>
+            <p class="section-lede">Download a sticker or send the joke to X. Each one uses the full $FM token image.</p>
+          </div>
+          <div class="sticker-grid" id="stickerGrid"></div>
+        </div>
+      </section>
+
+      <section class="section puzzle" id="roadmap" data-puzzle>
+        <div class="puzzle-layer" aria-hidden="true"></div>
+        <div class="section-body">
+          <div class="section-head">
+            <p class="eyebrow">Roadmap</p>
+            <h2>Milestones, not money promises</h2>
+            <p class="section-lede">Two planned dates. Coffee, a lockbox, and zero price talk. Details can still change.</p>
+          </div>
+          <ol class="road">
+            <li class="panel tilt">
+              <span>Q1 2027 · Planned</span>
+              <h3>Coffee shops, rewarded in $FM</h3>
+              <p>Partnering with local coffee shops so customers can get rewarded in $FM. The espresso is real. The plan is still a plan, not a finished route.</p>
+            </li>
+            <li class="panel tilt">
+              <span>March 2027 · Planned</span>
+              <p class="test-badge">In testing · Testnet beta</p>
+              <h3>$FM staking launches</h3>
+              <p>10% of the total $FM supply is set aside for stakers over the following 2 years. Holders lock $FM for 30, 60, or 90 days. Longer lock, bigger share. Exact weights TBA. Unlock any time, but an early unlock forfeits the rewards for that lock period. Staking is being tested and is not live yet.</p>
+            </li>
+          </ol>
+          <div class="stake panel" id="stakeBox">
+            <p class="test-badge">In testing · Testnet beta</p>
+            <p class="eyebrow">Planned feature · details subject to change</p>
+            <h3>Try the lock, not a live stake</h3>
+            <p class="section-lede">Staking is being tested and is not live yet. Pick 30, 60, or 90 days and watch the lock run. This explainer is a demo. It does not lock real tokens, and it does not quote a payout.</p>
+            <div class="chips" id="stakeLocks" role="group" aria-label="Lock length">
+              <button type="button" data-days="30" class="on">30 days</button>
+              <button type="button" data-days="60">60 days</button>
+              <button type="button" data-days="90">90 days</button>
+            </div>
+            <p class="stake-weight" id="stakeWeight">30-day lock: smaller share. Exact weights TBA.</p>
+            <div class="stake-visual">
+              <svg class="stake-ring" viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="stake-track" cx="60" cy="60" r="46"></circle>
+                <circle class="stake-progress" id="stakeRing" cx="60" cy="60" r="46"></circle>
+              </svg>
+              <div>
+                <strong id="stakeDays">30</strong>
+                <span>days left on this lock</span>
+                <p class="fine" id="stakeClock">Lock is idle. Hit run to watch the countdown.</p>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-buy" id="stakePlay" type="button">Run the lock</button>
+              <button class="btn btn-ghost" id="stakeUnlock" type="button">Unlock now</button>
+              <button class="btn btn-ghost" id="stakeReset" type="button">Reset lock</button>
+            </div>
+            <p id="stakeStatus" role="status">$FM stays locked until the countdown hits zero, unless you unlock early.</p>
+            <p class="fine">$FM is a meme and community token, not an investment. Staking, if it launches, comes with no promised returns. Nothing here is a reward quote. DYOR.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section puzzle" id="community" data-puzzle>
+        <div class="puzzle-layer" aria-hidden="true"></div>
+        <div class="section-body">
+          <div class="section-head">
+            <p class="eyebrow">Community</p>
+            <h2>Find the printers</h2>
+            <p class="section-lede">Official buy link is Solada. Socials and the get-involved contact stay blank until real links land in the site config.</p>
+          </div>
+          <div class="community-grid" id="communityGrid"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-brand">
+        <img src="/fm-logo-256.webp" width="64" height="64" alt="FunyMuny $FM logo" />
+        <div>
+          <strong>FunyMuny $FM</strong>
+          <p>The official token of <a href="https://happyworldzce.vercel.app" target="_blank" rel="noopener noreferrer">Happyworld</a>. Funny money with a serious mission for communities everywhere.</p>
+        </div>
+      </div>
+      <p class="disclaimer">
+        FunyMuny ($FM) is a meme and community token, not an investment. It has no intrinsic value and no promised returns.
+        Nothing on this site is financial advice. Do your own research.
+        “Federally reserved and printed MUNY” is a joke, not a claim of government backing, legal tender, or a reserve.
+        FunyMuny is the official token of Happyworld. Buying or holding $FM does not fund Happyworld causes or donations.
+        Community programs on this page are planned or coming. They are not claims of completed work.
+        Crypto can go to zero. Only spend what you can afford to lose.
+      </p>
+      <p class="fine">
+        Official buy page:
+        <a class="buy-link" data-buy href="https://www.solada.fun/coin/fm-2" target="_blank" rel="noopener noreferrer">solada.fun/coin/fm-2</a>
+      </p>
+    </footer>
+
+    <a class="mobile-buy buy-link" data-buy href="https://www.solada.fun/coin/fm-2" target="_blank" rel="noopener noreferrer">Buy $FM on Solada</a>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
