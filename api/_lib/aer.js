@@ -666,12 +666,13 @@ export async function creditSiteClicks(req, res, body) {
   const ip = clientIp(req);
   const keys = Array.isArray(body.keys) ? body.keys.map((key) => String(key || "").slice(0, 80)).filter(Boolean) : [];
   const spanMs = Math.max(0, Math.floor(Number(body.spanMs) || 0));
-  if (!keys.length || keys.length > 6) {
+  if (!keys.length || keys.length > 8) {
     const error = new Error("That click burst was ignored.");
     error.status = 429;
     throw error;
   }
-  if (keys.length >= 3 && spanMs < (keys.length - 1) * 180) {
+  // Human taps can land close together. Reject only machine-speed bursts.
+  if (keys.length >= 5 && spanMs < (keys.length - 1) * 50) {
     const error = new Error("That click burst was ignored.");
     error.status = 429;
     throw error;

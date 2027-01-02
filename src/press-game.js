@@ -255,7 +255,7 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
       if (bill.kind === "gold") goldCaught += 1;
       const gained = bill.kind === "gold" ? 120 : 40;
       blip(bill.kind === "gold" ? 880 : 520, 0.05);
-      pop(cx, cy, `+${gained} Aer`, bill.kind === "gold" ? "#ffe66d" : "#b6ff4a");
+      pop(cx, cy, `+${gained}`, bill.kind === "gold" ? "#ffe66d" : "#b6ff4a");
       burst(cx, cy, bill.kind === "gold" ? "#ffe66d" : "#ff4fd8", bill.kind === "gold" ? 18 : 12);
       if (combo > 0 && combo % 3 === 0) bumpShake(5 + multiplier());
       statusEl.textContent =

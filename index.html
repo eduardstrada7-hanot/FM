@@ -160,19 +160,14 @@
               </p>
             </article>
           </div>
-          <ul class="ticker-strip" aria-hidden="true">
-            <li>FUNNY MONEY</li>
-            <li>SERIOUS MISSION</li>
-            <li>$FM</li>
-            <li>HAPPYWORLD</li>
-            <li>PRINT CHANGE</li>
-            <li>NOT LEGAL TENDER</li>
-            <li>DYOR</li>
-            <li>PRINTED MUNY</li>
-            <li>FUNNY MONEY</li>
-            <li>SERIOUS MISSION</li>
-            <li>$FM</li>
-          </ul>
+          <div class="ticker-strip" aria-hidden="true">
+            <div class="ticker-track">
+              <span>FUNNY MONEY</span><span>SERIOUS MISSION</span><span>$FM</span><span>HAPPYWORLD</span>
+              <span>PRINT CHANGE</span><span>NOT LEGAL TENDER</span><span>DYOR</span><span>PRINTED MUNY</span>
+              <span>FUNNY MONEY</span><span>SERIOUS MISSION</span><span>$FM</span><span>HAPPYWORLD</span>
+              <span>PRINT CHANGE</span><span>NOT LEGAL TENDER</span><span>DYOR</span><span>PRINTED MUNY</span>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -727,9 +722,12 @@
               <h3 id="convertBalance">Aer ledger offline</h3>
               <div class="convert-track" aria-hidden="true"><span id="convertFill"></span></div>
               <p class="fine" id="convertProgress">Progress to the next 1,000,000 Aer</p>
-              <div class="convert-bill" id="convertBill" aria-hidden="true">
-                <span>$FM</span>
-                <strong id="convertBillFm">0.00 FM</strong>
+              <div class="convert-printer-slot" aria-hidden="true">
+                <div class="convert-printer-head">AER IN</div>
+                <div class="convert-bill" id="convertBill">
+                  <span>$FM</span>
+                  <strong id="convertBillFm">0.00 FM</strong>
+                </div>
               </div>
               <label class="convert-slider">Aer to preview
                 <input id="convertRange" type="range" min="0" max="1000000" step="1000" value="0" />
@@ -740,17 +738,17 @@
               <p class="eyebrow">Ways to earn</p>
               <h3>Rates and caps</h3>
               <ul class="convert-rates" id="convertRates">
-                <li>Site click or tap: 10 Aer, inside the 100,000 daily cap</li>
+                <li>Site click or tap: 10 Aer. The server credits about 4 a second and ignores repeats and auto-clicker bursts.</li>
                 <li>Hero bill rain: 100 Aer, up to 100 clicks and 10,000 Aer a day</li>
-                <li>Catch round: up to 3,600 Aer, 20 rounds a day</li>
+                <li>Catch round: 40 Aer per bill, plus 80 per golden bill, plus 50 per power-up, up to 3,600 Aer and 20 rounds a day</li>
                 <li>Daily challenge: 8,000 Aer once a day</li>
-                <li>Quiz: 40 Aer per correct answer, plus streak bonus, up to 4,500 Aer and 8 rounds</li>
-                <li>Coin flip: up to 1,500 Aer a day</li>
-                <li>Stack the MUNY: up to 2,000 Aer a day</li>
+                <li>Quiz: 40 Aer per correct answer, plus 15 Aer once a streak reaches 3, up to 4,500 Aer and 8 rounds</li>
+                <li>Coin flip: 20 Aer plus 10 Aer per streak step, up to 1,500 Aer a day</li>
+                <li>Stack the MUNY: 40 Aer per kept bill, up to 2,000 Aer a day</li>
                 <li>Print: 180 Aer, up to 8 a day</li>
                 <li>Gallery post: 600 Aer, up to 3 a day</li>
                 <li>Achievement: 2,200 Aer once per badge</li>
-                <li>Spin and weekly contest prizes bank outside the daily cap</li>
+                <li>Daily play cap: 100,000 Aer. Spin and weekly contest prizes bank outside that cap.</li>
               </ul>
             </div>
             <div class="panel">

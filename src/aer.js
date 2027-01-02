@@ -134,6 +134,7 @@ export function mountAer({ toast, feedback }) {
     const fm = (picked / unit) * 10;
     if (calc) calc.textContent = `${formatAer(picked)} Aer = ${fm.toFixed(2)} FM`;
     if (bill) bill.textContent = `${fm.toFixed(2)} FM`;
+    document.getElementById("convertBill")?.style.setProperty("--print", `${Math.min(100, (picked / unit) * 100)}%`);
     if (note) {
       note.textContent = faucet.dateOpen === false
         ? `${faucet.openLabel || "Faucet opens February 2027"}. Sign in to redeem later. Guests can still earn and bank Aer.`
@@ -173,9 +174,11 @@ export function mountAer({ toast, feedback }) {
     }
     const form = document.getElementById("faucetForm");
     const button = form?.querySelector("button");
+    const address = document.getElementById("faucetAddress");
     const closed = faucet.dateOpen !== true || (state.configured && !state.canRedeem);
-    if (form) form.hidden = closed;
+    if (form) form.hidden = false;
     if (button) button.disabled = closed;
+    if (address) address.disabled = closed;
     if (payoutEl && closed) payoutEl.hidden = true;
     if (payoutEl && !closed) payoutEl.hidden = false;
     paintAccount();
@@ -217,7 +220,7 @@ export function mountAer({ toast, feedback }) {
     return refreshJob;
   }
 
-  async function post(action, extra = {}, quiet = false) {
+  async function post(action, extra = {}, quiet = false, point) {
     if (!state.configured) await refresh();
     if (!state.configured) return null;
     const data = await api("/api/aer", {
@@ -229,7 +232,7 @@ export function mountAer({ toast, feedback }) {
     if (quiet) return data;
     const gained = Math.floor(Number(data.gained) || 0);
     if (gained > 0) {
-      feedback?.credited({ gained, balance: state.balance, state });
+      feedback?.credited({ gained, balance: state.balance, state, point });
       if (gained >= (feedback?.bigAward || 1000)) toast(`+${formatAer(gained)} Aer`);
     } else if (data.capped) {
       feedback?.capped(data.note || "No Aer for this. A daily cap is already full.");
@@ -296,7 +299,7 @@ export function mountAer({ toast, feedback }) {
         if (error?.message) toast(error.message);
       }
     },
-    async finishRound(round) {
+    async finishRound(round, point) {
       for (let i = 0; i < 25 && !roundToken; i += 1) {
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
@@ -304,7 +307,7 @@ export function mountAer({ toast, feedback }) {
       const token = roundToken;
       roundToken = "";
       try {
-        return await post("round-finish", { token, ...round, localDate: round.localDate });
+        return await post("round-finish", { token, ...round, localDate: round.localDate }, false, point);
       } catch (error) {
         toast(error.message);
         return null;
@@ -335,12 +338,12 @@ export function mountAer({ toast, feedback }) {
         return null;
       }
     },
-    async finishQuiz(answers) {
+    async finishQuiz(answers, point) {
       if (!quizId) return null;
       const wait = Math.max(0, 20_000 - (Date.now() - quizStarted));
       if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
       try {
-        return await post("quiz-finish", { quizId, answers });
+        return await post("quiz-finish", { quizId, answers }, false, point);
       } catch (error) {
         toast(error.message);
         return null;

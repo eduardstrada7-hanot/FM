@@ -298,8 +298,14 @@ async function boot() {
     const clickCap = state.heroClicksCap || 100;
     const dailyFull = (state.earnedToday || 0) >= (state.dailyCap || 100000);
     if (state.configured && clicksToday + pendingClicks < clickCap && !dailyFull) {
-      aerFeedback.optimistic(100, lastRainAt);
-      paintHeroClicks(clicksToday + pendingClicks + 1, clickCap);
+      const nextClicks = clicksToday + pendingClicks + 1;
+      aerFeedback.optimistic(100, lastRainAt, {
+        ...state,
+        earnedToday: (state.earnedToday || 0) + (pendingClicks + 1) * 100,
+        heroClicksToday: nextClicks,
+        heroClicksCap: clickCap,
+      });
+      paintHeroClicks(nextClicks, clickCap);
     } else if (state.configured) {
       aerFeedback.capped(dailyFull ? "No Aer for this. The daily Aer cap is full." : "Daily click cap reached, go play for more Aer");
     }
@@ -341,25 +347,29 @@ async function boot() {
       const data = await aerApi.siteClick({ keys, spanMs });
       if (!data) return;
       aerFeedback.sync({ ...aerApi.state?.(), ...data, configured: true });
-      if (!data.credited) aerFeedback.capped(data.note || "No Aer for this.");
-      else if (data.credited < keys.length) aerFeedback.capped(data.note || "Some clicks earned no Aer.");
+      if (data.capped) aerFeedback.capped(data.note || "No Aer for this. The daily Aer cap is full.");
+      else if (!data.credited && data.note) aerFeedback.capped(data.note);
     } catch (error) {
       aerFeedback.rejected(error?.message || "No Aer for this.", aerApi.state?.().balance);
     }
   }
   document.addEventListener("click", (event) => {
-    const target = event.target.closest("a, button, summary, label, [role='button'], .quiz-card, .gallery-card, .flip-card, input, select");
+    const target = event.target.closest("a, button, summary, label, [role='button'], .quiz-card, .gallery-card, .flip-card, .sticker-card, .story-card, .mile, input, select");
     if (!target || target.closest("#heroStage") || target.id === "coinHit") return;
     const state = aerApi.state?.() || {};
     if (state.configured && (state.earnedToday || 0) < (state.dailyCap || 100000)) {
-      aerFeedback.optimistic(10, { x: event.clientX, y: event.clientY });
+      aerFeedback.optimistic(10, { x: event.clientX, y: event.clientY }, {
+        ...state,
+        earnedToday: (state.earnedToday || 0) + (pendingSite.length + 1) * 10,
+      });
     } else if (state.configured) {
       aerFeedback.capped("No Aer for this. The daily Aer cap is full.");
     }
     pendingSite.push(siteKey(target));
     if (!siteBatchAt) siteBatchAt = Date.now();
     window.clearTimeout(siteFlush);
-    siteFlush = window.setTimeout(flushSiteClicks, 480);
+    if (pendingSite.length >= 6) flushSiteClicks();
+    else siteFlush = window.setTimeout(flushSiteClicks, 480);
   }, true);
   bindPress(scene);
   bindTilt();

@@ -14,6 +14,8 @@ export function mountAerFeedback({ reducedMotion } = {}) {
   const clickLabel = document.getElementById("aerClickLabel");
   const hint = document.getElementById("aerCapHint");
   let shown = 0;
+  let confirmed = 0;
+  let pending = 0;
   let frame = 0;
   let hintTimer = 0;
   let lastPoint = { x: window.innerWidth / 2, y: 88 };
@@ -90,32 +92,46 @@ export function mountAerFeedback({ reducedMotion } = {}) {
     point: () => lastPoint,
     sync(state) {
       if (!state?.configured) return;
-      if (!shown && state.balance) {
-        shown = Math.floor(Number(state.balance) || 0);
+      const balance = Math.floor(Number(state.balance) || 0);
+      confirmed = balance;
+      pending = 0;
+      if (!shown && balance) {
+        shown = balance;
         paintChip(shown);
       } else {
-        countTo(state.balance);
+        countTo(balance);
       }
       paintCaps(state);
     },
-    optimistic(amount, point) {
+    optimistic(amount, point, caps) {
       const gain = Math.floor(Number(amount) || 0);
       if (gain <= 0) return;
-      shown += gain;
+      pending += gain;
+      shown = confirmed + pending;
       paintChip(shown);
+      if (caps) paintCaps(caps);
       floatAt(`+${formatAer(gain)} Aer`, point || lastPoint);
     },
-    credited({ gained, balance, state, point, capped, note }) {
+    credited({ gained, balance, state, point, capped, note, floated = true }) {
       const gain = Math.floor(Number(gained) || 0);
-      if (Number.isFinite(Number(balance))) countTo(balance);
+      if (Number.isFinite(Number(balance))) {
+        confirmed = Math.floor(Number(balance));
+        pending = 0;
+        countTo(confirmed);
+      }
       if (state) paintCaps(state);
-      if (gain > 0) floatAt(`+${formatAer(gain)} Aer`, point || lastPoint);
+      if (gain > 0 && floated) floatAt(`+${formatAer(gain)} Aer`, point || lastPoint);
       if (capped || note) showHint(note || "No Aer for this. A daily cap is already full.");
-      else if (gain <= 0 && note !== "") showHint(note || "No Aer for this.");
       return gain;
     },
     rejected(message, balance) {
-      if (Number.isFinite(Number(balance))) countTo(balance);
+      pending = 0;
+      if (Number.isFinite(Number(balance))) {
+        confirmed = Math.floor(Number(balance));
+        countTo(confirmed);
+      } else {
+        countTo(confirmed);
+      }
       floatAt(message || "No Aer for this.", lastPoint, "miss");
       showHint(message || "No Aer for this.");
     },

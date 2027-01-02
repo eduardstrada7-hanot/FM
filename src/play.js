@@ -610,14 +610,14 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
     wheelUi.burst(prizeAer >= 100000);
     aer?.refresh?.().then((state) => {
       aer?.feedback?.credited({
-        gained: remote.gained || prizeAer,
+        gained: Math.floor(Number(remote.gained) || 0),
         balance: state?.balance ?? remote.balance,
         state,
         point: wheelPoint(),
       });
     });
     award("spin");
-    if ((remote.gained || prizeAer) >= 1000) {
+    if ((Math.floor(Number(remote.gained) || 0)) >= 1000) {
       toast(cosmetic ? `Spin landed on ${remote.prize.label}. ${cosmetic.label} unlocked.` : `Spin landed on ${remote.prize.label}.`);
     }
     spinning = false;
@@ -756,18 +756,12 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
       };
       if (serverQuiz) {
         box.innerHTML = `<p class="fine">Checking the joke sheet…</p>`;
-        aer?.finishQuiz?.(quizAnswers).then((graded) => {
+        const quizBox = document.getElementById("quizBox")?.getBoundingClientRect();
+        aer?.finishQuiz?.(quizAnswers, quizBox ? { x: quizBox.left + quizBox.width / 2, y: quizBox.top + 24 } : undefined).then((graded) => {
           showResult(Number.isFinite(graded?.score) ? graded.score : quizScore);
           const gained = Number(graded?.gained) || 0;
           const aerLine = document.getElementById("quizRoundAer");
           if (aerLine) aerLine.textContent = `Server credited ${gained} Aer for this round, including any badge.`;
-          if (gained > 0) {
-            aer?.feedback?.credited({
-              gained,
-              balance: graded?.balance,
-              state: aer?.state?.(),
-            });
-          }
           paintQuizMeta();
         });
       } else {
@@ -786,7 +780,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
         </div>
         <div class="quiz-timer" id="quizTimer" style="--timer:100%"><span>20</span></div>
         <div class="quiz-combo" aria-hidden="true"><span style="width:${Math.min(100, quizCombo * 20)}%"></span></div>
-        <p class="quiz-aer" id="quizAerNow">Round Aer so far: ${quizPendingAer}</p>
+        <p class="quiz-aer" id="quizAerNow">Pending round score: ${quizPendingAer}. Aer credits after the server checks the sheet.</p>
         <h3>${item.q}</h3>
         <div class="quiz-choices">
           ${item.choices.map((choice, index) => `<button type="button" data-choice="${index}">${choice}</button>`).join("")}
@@ -825,7 +819,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
         quizCombo = 0;
       }
       const aerNow = document.getElementById("quizAerNow");
-      if (aerNow) aerNow.textContent = `Round Aer so far: ${quizPendingAer}`;
+      if (aerNow) aerNow.textContent = `Pending round score: ${quizPendingAer}. Aer credits after the server checks the sheet.`;
       const rightEl = document.getElementById("quizRight");
       const shownAnswer = correctText || item.choices?.[answerIndex] || "";
       if (rightEl && shownAnswer) {
@@ -981,7 +975,11 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
       noteDaily({ score: round.score, combo: round.combo });
       document.getElementById("scoreHint").textContent = `Last round: ${round.score} Aer. Score = Aer. Sign the sheet if you want.`;
       refreshScores();
-      aer?.finishRound?.({ ...round, localDate: localDate() });
+      const stage = document.getElementById("pressGame")?.getBoundingClientRect();
+      aer?.finishRound?.(
+        { ...round, localDate: localDate() },
+        stage ? { x: stage.left + stage.width / 2, y: stage.top + 36 } : undefined,
+      );
     },
   };
 }
