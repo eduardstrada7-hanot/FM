@@ -60,9 +60,8 @@ export function scoreLooksReal({ score, caught, gold, durationMs }) {
   const golden = Number(gold);
   const duration = Number(durationMs);
   if (![points, bills, golden, duration].every(Number.isFinite)) return false;
-  if (duration < 40000 || duration > 56000) return false;
-  if (bills < 0 || bills > 280 || golden < 0 || golden > bills) return false;
-  if (points < 0 || points > 24000) return false;
-  if (points > bills * 500 + 50) return false;
+  if (duration < 48000 || duration > 120000) return false;
+  if (bills < 0 || bills > 360 || golden < 0 || golden > bills) return false;
+  if (points < 0 || points > 3600) return false;
   return true;
 }

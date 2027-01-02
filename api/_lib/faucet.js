@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { addressMatchesNetwork } from "./address.js";
-import { debitRedeem, loadSession, refundRedeem, saveSession } from "./aer.js";
+import { debitRedeem, refundRedeem, requireAccountSession, saveSession } from "./aer.js";
 import { clientIp } from "./guard.js";
 import { explorerBase, faucetNetwork, faucetSendReady, mainnetAllowed, sendFm } from "./payout.js";
 import { aerPerRedeem, FM_PER_REDEEM, LIMITS } from "./rates.js";
@@ -165,19 +165,14 @@ async function settle(record) {
   }
 }
 
-export async function redeem(req, body) {
+export async function redeem(req, res, body) {
   const ip = clientIp(req);
   if (!(await rateLimit(`fm:rl:redeem:ip:${ip}`, 4, 86400))) {
     const error = new Error("This network already asked the faucet enough today.");
     error.status = 429;
     throw error;
   }
-  const session = await loadSession(body.sessionId);
-  if (!session) {
-    const error = new Error("Start a fresh Aer ledger first.");
-    error.status = 401;
-    throw error;
-  }
+  const session = await requireAccountSession(req, res);
   const idem = String(body.idempotencyKey || "").slice(0, 180);
   if (idem) {
     const existingId = await redis(["GET", `fm:pay:idem:${session.id}:${idem}`]);

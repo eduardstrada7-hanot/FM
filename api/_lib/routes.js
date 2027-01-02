@@ -2,17 +2,24 @@ import {
   aerReady,
   claimPrint,
   claimSpin,
-  createSession,
   finishQuiz,
   finishRound,
+  finishStackRound,
+  mergeSession,
+  playFlipRound,
   sessionState,
+  startFlipRound,
   startQuiz,
   startRound,
+  startStackRound,
 } from "./aer.js";
+import { handleAuth } from "./auth.js";
 import { faucetStatus, listPayouts, publicPayout, readPayout, redeem, reviewPayout } from "./faucet.js";
+import { listReports, reviewReport } from "./gallery.js";
 import { clientIp, readJson, send } from "./guard.js";
 import { redisConfigured } from "./redis.js";
 import { weekKey } from "./guard.js";
+import { publicSpinOdds } from "./spin-odds.js";
 
 function env(name) {
   return (process.env[name] || "").trim();
@@ -28,7 +35,12 @@ export async function handleStatus(req, res) {
     week: weekKey(),
     aer: aerReady(),
     faucet: faucetStatus(),
+    spinOdds: publicSpinOdds(),
   });
+}
+
+export async function handleAuthRoute(req, res) {
+  await handleAuth(req, res, mergeSession);
 }
 
 export async function handleAer(req, res) {
@@ -42,9 +54,8 @@ export async function handleAer(req, res) {
     return;
   }
   try {
-    const url = new URL(req.url || "/", "http://localhost");
     if (req.method === "GET") {
-      send(res, 200, await sessionState(url.searchParams.get("sessionId")));
+      send(res, 200, await sessionState(req, res));
       return;
     }
     if (req.method !== "POST") {
@@ -53,13 +64,17 @@ export async function handleAer(req, res) {
     }
     const body = await readJson(req);
     const action = body.action || "session";
-    if (action === "session") send(res, 200, await createSession(req));
-    else if (action === "round-start") send(res, 200, await startRound(req, body));
-    else if (action === "round-finish") send(res, 200, await finishRound(req, body));
-    else if (action === "quiz-start") send(res, 200, await startQuiz(req, body));
-    else if (action === "quiz-finish") send(res, 200, await finishQuiz(req, body));
-    else if (action === "spin") send(res, 200, await claimSpin(req, body));
-    else if (action === "print") send(res, 200, await claimPrint(req, body));
+    if (action === "session") send(res, 200, await sessionState(req, res));
+    else if (action === "round-start") send(res, 200, await startRound(req, res));
+    else if (action === "round-finish") send(res, 200, await finishRound(req, res, body));
+    else if (action === "quiz-start") send(res, 200, await startQuiz(req, res, body));
+    else if (action === "quiz-finish") send(res, 200, await finishQuiz(req, res, body));
+    else if (action === "spin") send(res, 200, await claimSpin(req, res));
+    else if (action === "print") send(res, 200, await claimPrint(req, res));
+    else if (action === "flip-start") send(res, 200, await startFlipRound(req, res));
+    else if (action === "flip") send(res, 200, await playFlipRound(req, res, body));
+    else if (action === "stack-start") send(res, 200, await startStackRound(req, res));
+    else if (action === "stack-finish") send(res, 200, await finishStackRound(req, res, body));
     else send(res, 400, { error: "Unknown Aer action." });
   } catch (error) {
     fail(res, error);
@@ -102,7 +117,7 @@ export async function handleFaucet(req, res) {
       return;
     }
     const body = await readJson(req);
-    const payout = await redeem(req, body);
+    const payout = await redeem(req, res, body);
     send(res, 200, { configured: true, payout: publicPayout(payout), faucet: faucetStatus() });
   } catch (error) {
     fail(res, error);
@@ -127,10 +142,19 @@ export async function handleAdmin(req, res) {
   }
   try {
     if (req.method === "GET") {
-      send(res, 200, { faucet: faucetStatus(), payouts: await listPayouts(), ip: clientIp(req) });
+      send(res, 200, {
+        faucet: faucetStatus(),
+        payouts: await listPayouts(),
+        reports: await listReports(),
+        ip: clientIp(req),
+      });
       return;
     }
     const body = await readJson(req);
+    if (body.kind === "report") {
+      send(res, 200, { report: await reviewReport(body.id, body.action) });
+      return;
+    }
     send(res, 200, { payout: await reviewPayout(body.id, body.action) });
   } catch (error) {
     fail(res, error);

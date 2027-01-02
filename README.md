@@ -25,11 +25,11 @@ Edit `src/config.js`:
 
 ## Roadmap
 
-The public roadmap is an interactive timeline. Milestone copy lives in `src/roadmap-config.js`. Shipped items include the Solada launch, the website, the bill maker, the catch game, story cards, the daily drop, the quiz, the spin, achievements, the gallery, the leaderboard, and Aer points. Minswap graduation is in progress and can show the live Solada raise. Upcoming items are the Aer faucet in February 2027, Q1 2027 coffee-shop rewards, staking marked in testing, and Midnight network plans. Staking is not live yet. The staking panel is a demo explainer only. It does not lock real tokens, and it shows no APY, no payout, and no price.
+The public roadmap is an interactive timeline. Milestone copy lives in `src/roadmap-config.js`. Shipped items include the Solada launch, the website, the bill maker, the press game, story cards, the daily drop, the category quiz, the prize wheel, coin flip, stack, guest mode and sign-in, achievements, the gallery, the leaderboard, and Aer points. Minswap graduation is in progress and can show the live Solada raise. Upcoming items are the Aer faucet in February 2027, Q1 2027 coffee-shop rewards, staking marked in testing, and Midnight network plans. Staking is not live yet. The staking panel is a demo explainer only. It does not lock real tokens, and it shows no APY, no payout, and no price.
 
 ## Play
 
-The Play section holds the daily MUNY drop, weekly catch-game scores, the bill wall, a once-a-day cosmetic spin, a joke quiz, and a trophy case. Daily streaks, spins, quiz progress, and trophies stay in the browser. Scores stay for bragging rights. Aer, when the server ledger is on, are separate fun points.
+The Play section holds the daily MUNY drop, weekly catch-game scores, the bill wall, a free prize wheel, a category quiz, coin flip, stack, and a trophy case. Scores stay for bragging rights. Aer, when the server ledger is on, are fun points credited by the server.
 
 The public weekly board and bill wall need a Redis store. Until those keys exist, both fall back to this browser only.
 
@@ -38,7 +38,7 @@ Add either pair in the Vercel project settings, then redeploy:
 - `KV_REST_API_URL` and `KV_REST_API_TOKEN` from Vercel KV
 - or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` from Upstash Redis
 
-Do not commit the values. The serverless routes are `/api/status`, `/api/scores`, `/api/gallery`, `/api/aer`, `/api/faucet`, `/api/admin`, and `/api/solada`.
+Do not commit the values. The serverless routes are `/api/status`, `/api/scores`, `/api/gallery`, `/api/aer`, `/api/auth`, `/api/faucet`, `/api/admin`, and `/api/solada`.
 
 ## Aer and the FM faucet
 
@@ -46,16 +46,35 @@ Aer are fun points with no cash value. The browser never decides the balance. Th
 
 Typical honest earn rates:
 
-- Catch round: 40 Aer per bill, plus 80 per golden bill, plus 50 per power-up, capped at 3,600 Aer and 20 credited rounds a day
+- Catch round: 40 Aer per bill, plus 80 per golden bill, plus 50 per power-up, capped at 3,600 Aer and 20 credited rounds a day. The on-screen score equals that Aer.
 - Daily challenge: 8,000 Aer once a day, counted from verified catch rounds
-- Quiz: 3,500 Aer once a day, graded on the server, and only after 20 seconds
-- Spin: 1,200 Aer once a day
+- Quiz: 40 Aer per correct answer, plus 15 Aer for each correct answer once a streak reaches 3, up to 4,500 Aer and 8 rounds a day. Graded on the server after at least 20 seconds.
+- Coin flip streak: 20 Aer plus 10 Aer per streak step, up to 1,500 Aer a day. The server flips the coin.
+- Stack the MUNY: 40 Aer per kept bill, up to 2,000 Aer a day. The server replays the tap times.
 - Achievement: 2,200 Aer once per badge
 - Print: 180 Aer, up to 8 credited prints a day
 - Gallery post: 600 Aer, up to 3 credited posts a day
 - Daily account cap: 100,000 Aer. Daily IP cap: 150,000 Aer
+- Spin prizes bank outside the daily cap. See the spin table below.
 
-Repeatable play tops out under the daily cap: 20 maxed catch rounds are 72,000 Aer, and the daily challenge, quiz, spin, prints, and gallery posts add the rest. A dedicated honest player can approach 100,000 Aer in a long day and cannot pass the cap, so 1,000,000 Aer takes at least 10 days.
+Repeatable play inside the cap tops out under 100,000 Aer: 20 maxed catch rounds are 72,000, and the daily challenge, quiz, prints, gallery posts, coin flips, and stacks add the rest. A dedicated honest player can approach 100,000 Aer in a long day and cannot pass the play cap, so 1,000,000 Aer from play alone takes at least 10 days.
+
+## Spin odds
+
+Free spins only: 1 a day, plus 1 extra spin after a credited press round, up to 2 extras a day. The server picks the prize. Expected value is 747 Aer per spin.
+
+| Prize | Chance |
+| --- | --- |
+| 100 Aer | 42% |
+| 250 Aer | 25% |
+| 500 Aer | 16% |
+| 1,000 Aer | 9% |
+| 2,500 Aer | 5% |
+| 5,000 Aer | 2.2% |
+| 10,000 Aer | 0.6% |
+| 25,000 Aer | 0.15% |
+| 100,000 Aer | 0.04% |
+| 1,000,000 Aer | 0.01% (1 in 10,000) |
 
 Anti-cheat and payout guards:
 
@@ -71,6 +90,10 @@ Add these in Vercel before any real send. Defaults stay on preprod. Mainnet send
 
 - `KV_REST_API_URL` and `KV_REST_API_TOKEN`, or the Upstash pair above
 - `AER_SIGNING_SECRET`
+- `AUTH_SECRET` for guest and session cookies
+- `AUTH_URL` set to the public site origin, such as `https://fm-khaki-five.vercel.app`
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for Google sign-in. Add the redirect URI `https://YOUR-SITE/api/auth?step=google-callback`
+- `RESEND_API_KEY` and `EMAIL_FROM` for email magic links
 - `FAUCET_ENABLED=true` only when ready to send
 - `FAUCET_OPEN_DATE` default `2027-02-01`. Redemption stays closed before that UTC date even if the faucet flag is on
 - `FAUCET_WALLET_MNEMONIC` or `FAUCET_WALLET_SKEY`
@@ -93,7 +116,15 @@ Until `FAUCET_OPEN_DATE`, the redeem form stays closed and the page says the fau
 
 ## Press game
 
-The press section is a 45-second catch game. Falling bills use the full `$FM` logo, flutter as they drop, and ramp up with rugs and power-ups. Scores stay in the browser for fun. Credited rounds can earn Aer fun points. Aer have no cash value.
+Hit the press is a three-stage catch game: Night press, Money Storm, and a Rug Pull wave. Between stages the player picks an upgrade. Score equals Aer, using the catch rates above. The server still checks the signed round ticket, timing, and catch rate before it credits Aer. A mute toggle turns off the sound effects.
+
+## Accounts
+
+Guest mode starts on the first visit and stores a signed guest id in an HttpOnly cookie. Email magic link and Google sign-in merge guest Aer, badges, hidden bills, and best scores into the account. Guests can earn Aer. Redeeming needs a signed-in account. No passwords are stored.
+
+## Gallery hides and reports
+
+Hide for me stores the bill id on that guest or account and leaves the bill on the public wall. Unhide all clears that list. Report adds the bill to the admin review queue at `/api/admin` and does not remove it. An admin can dismiss the report or remove the bill.
 
 ## Stickers
 

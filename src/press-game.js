@@ -1,6 +1,22 @@
+import { blip, isMuted, setMuted } from "./spin-wheel.js";
+
 const BEST_KEY = "funymuny-press-best";
-const ROUND_SECONDS = 45;
+const STAGE_SECONDS = 18;
+const STAGES = [
+  { id: "night", name: "Night press", sky: ["#1a1440", "#0b0820"], spawn: 0.48, rug: 0.16 },
+  { id: "storm", name: "Money Storm", sky: ["#12324a", "#071820"], spawn: 0.28, rug: 0.1 },
+  { id: "rug", name: "Rug Pull wave", sky: ["#3a1428", "#140814"], spawn: 0.34, rug: 0.38 },
+];
+const UPGRADES = [
+  { id: "wide", label: "Wider wallet" },
+  { id: "magnet", label: "Start with magnet" },
+  { id: "slow", label: "Slower rugs" },
+];
 const MAX_PARTICLES = 90;
+
+function aerScore(caught, gold, power) {
+  return Math.min(3600, caught * 40 + gold * 80 + power * 50);
+}
 
 function readBest() {
   try {
@@ -66,7 +82,11 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
   let powerCaught = 0;
   let playedMs = 0;
   let best = readBest();
-  let timeLeft = ROUND_SECONDS;
+  let timeLeft = STAGE_SECONDS;
+  let stageIndex = 0;
+  let upgrade = "";
+  let wide = 0;
+  let slowRugs = false;
   let phase = "idle";
   let countdown = 0;
   let visible = true;
@@ -84,27 +104,33 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
   let flash = 0;
 
   bestEl.textContent = String(best);
-  timeEl.textContent = String(ROUND_SECONDS);
+  timeEl.textContent = String(STAGE_SECONDS);
+  const muteBtn = document.getElementById("pressMute");
+  const stageEl = document.getElementById("pressStageName");
+  const upgradeEl = document.getElementById("pressUpgrade");
+  if (muteBtn) muteBtn.textContent = isMuted() ? "Unmute" : "Mute";
 
   function multiplier() {
     return Math.min(5, 1 + Math.floor(combo / 3));
   }
 
   function progress() {
-    return clamp(1 - timeLeft / ROUND_SECONDS, 0, 1);
+    return clamp(stageIndex / STAGES.length + (1 - timeLeft / STAGE_SECONDS) / STAGES.length, 0, 1);
   }
 
   function paintHud() {
+    score = aerScore(caught, goldCaught, powerCaught);
     scoreEl.textContent = String(score);
     timeEl.textContent = String(Math.max(0, Math.ceil(timeLeft)));
     comboEl.textContent = `x${multiplier()}`;
     bestEl.textContent = String(best);
+    if (stageEl) stageEl.textContent = STAGES[stageIndex]?.name || "Night press";
     if (comboFill) comboFill.style.width = `${((combo % 3) / 3) * 100}%`;
     if (powerEl) {
       const bits = [];
       if (magnet > 0) bits.push(`Magnet ${magnet.toFixed(1)}s`);
       if (slowmo > 0) bits.push(`Slow-mo ${slowmo.toFixed(1)}s`);
-      if (doubled > 0) bits.push(`2x ${doubled.toFixed(1)}s`);
+      if (doubled > 0) bits.push(`Wide catch ${doubled.toFixed(1)}s`);
       powerEl.textContent = bits.join(" · ") || "No power-up";
       powerEl.classList.toggle("hot", bits.length > 0);
     }
@@ -130,8 +156,8 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
   }
 
   function walletBox() {
-    const w = coarse ? 132 : 108;
-    const h = coarse ? 62 : 56;
+    const w = (coarse ? 148 : 108) + wide + (doubled > 0 ? 28 : 0);
+    const h = coarse ? 68 : 56;
     return { x: walletX - w / 2, y: height - h - 14, w, h };
   }
 
@@ -142,15 +168,17 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
   function spawn() {
     if (bills.length >= maxFallers()) return;
     const ramp = progress();
+    const stage = STAGES[stageIndex] || STAGES[0];
     const roll = Math.random();
     let kind = "bill";
-    if (roll < 0.07 + ramp * 0.03) kind = "gold";
-    else if (roll < 0.16 + ramp * 0.18) kind = "rug";
-    else if (roll < 0.24 + ramp * 0.08) kind = Math.random() < 0.34 ? "magnet" : Math.random() < 0.5 ? "slow" : "double";
+    if (roll < 0.08 + ramp * 0.04) kind = "gold";
+    else if (roll < stage.rug + ramp * 0.08) kind = "rug";
+    else if (roll < stage.rug + 0.1) kind = Math.random() < 0.34 ? "magnet" : Math.random() < 0.5 ? "slow" : "double";
     const power = kind === "magnet" || kind === "slow" || kind === "double";
     const size = kind === "gold" ? (coarse ? 80 : 104) : power ? (coarse ? 58 : 72) : coarse ? 74 : 96;
     const base = reducedMotion ? 36 : 108;
-    const speed = (base + Math.random() * (reducedMotion ? 18 : 70) + ramp * (reducedMotion ? 18 : 150)) * (kind === "gold" ? 0.92 : 1);
+    const rugSlow = slowRugs && kind === "rug" ? 0.62 : 1;
+    const speed = (base + Math.random() * (reducedMotion ? 18 : 70) + ramp * (reducedMotion ? 18 : 150)) * (kind === "gold" ? 0.92 : 1) * rugSlow;
     bills.push({
       kind,
       x: 18 + Math.random() * Math.max(20, width - size - 36),
@@ -196,10 +224,6 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
     shake = Math.max(shake, amount);
   }
 
-  function scoreGain(base) {
-    return base * multiplier() * (doubled > 0 ? 2 : 1);
-  }
-
   function catchBill(bill) {
     if (bill.caught || phase !== "playing") return;
     bill.caught = true;
@@ -207,8 +231,8 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
     const cy = bill.y + bill.h / 2;
     if (bill.kind === "rug") {
       combo = 0;
-      score = Math.max(0, score - 25);
-      pop(cx, cy, "RUG −25", "#ff8a3c");
+      blip(140, 0.08);
+      pop(cx, cy, "RUG", "#ff8a3c");
       burst(cx, cy, "#ff8a3c", 14);
       bumpShake(7);
       flash = 0.18;
@@ -217,8 +241,9 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
       if (bill.kind === "magnet") magnet = 6;
       if (bill.kind === "slow") slowmo = 5;
       if (bill.kind === "double") doubled = 6;
-      const label = bill.kind === "magnet" ? "MAGNET" : bill.kind === "slow" ? "SLOW-MO" : "2X";
+      const label = bill.kind === "magnet" ? "MAGNET" : bill.kind === "slow" ? "SLOW-MO" : "WIDE";
       powerCaught += 1;
+      blip(720, 0.07, "triangle");
       pop(cx, cy, label, "#3cf0ff");
       burst(cx, cy, "#3cf0ff", 16);
       statusEl.textContent = `${label} is on. Still not a payout.`;
@@ -228,9 +253,9 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
       bestCombo = Math.max(bestCombo, combo);
       caught += 1;
       if (bill.kind === "gold") goldCaught += 1;
-      const gained = scoreGain(bill.kind === "gold" ? 50 : 10);
-      score += gained;
-      pop(cx, cy, `+${gained}`, bill.kind === "gold" ? "#ffe66d" : "#b6ff4a");
+      const gained = bill.kind === "gold" ? 120 : 40;
+      blip(bill.kind === "gold" ? 880 : 520, 0.05);
+      pop(cx, cy, `+${gained} Aer`, bill.kind === "gold" ? "#ffe66d" : "#b6ff4a");
       burst(cx, cy, bill.kind === "gold" ? "#ffe66d" : "#ff4fd8", bill.kind === "gold" ? 18 : 12);
       if (combo > 0 && combo % 3 === 0) bumpShake(5 + multiplier());
       statusEl.textContent =
@@ -337,7 +362,7 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
       ctx.font = "800 13px 'Bricolage Grotesque', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(bill.kind === "magnet" ? "MAG" : bill.kind === "slow" ? "SLOW" : "2X", bill.w / 2, bill.h / 2);
+      ctx.fillText(bill.kind === "magnet" ? "MAG" : bill.kind === "slow" ? "SLOW" : "WIDE", bill.w / 2, bill.h / 2);
     }
     ctx.restore();
   }
@@ -390,8 +415,9 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
     }
     ctx.clearRect(-12, -12, width + 24, height + 24);
     const sky = ctx.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, "#1a1440");
-    sky.addColorStop(1, "#0b0820");
+    const colors = (STAGES[stageIndex] || STAGES[0]).sky;
+    sky.addColorStop(0, colors[0]);
+    sky.addColorStop(1, colors[1]);
     ctx.fillStyle = sky;
     ctx.fillRect(-12, -12, width + 24, height + 24);
     ctx.strokeStyle = "rgba(255,255,255,0.04)";
@@ -489,11 +515,12 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
     if (spawnWait <= 0) {
       spawn();
       const ramp = progress();
-      spawnWait = reducedMotion ? 0.8 : Math.max(0.16, 0.5 - ramp * 0.3);
+      const stage = STAGES[stageIndex] || STAGES[0];
+      spawnWait = reducedMotion ? 0.7 : Math.max(0.12, stage.spawn - ramp * 0.12);
     }
 
     const box = walletBox();
-    const catchPad = magnet > 0 ? 32 : coarse ? 16 : 0;
+    const catchPad = (magnet > 0 ? 32 : coarse ? 16 : 0) + (doubled > 0 ? 18 : 0);
     bills.forEach((bill) => {
       if (bill.caught) return;
       bill.sway += bill.swaySpeed * dt * motion;
@@ -531,7 +558,8 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
     paintHud();
     draw();
     if (timeLeft <= 0) {
-      endRound();
+      if (stageIndex < STAGES.length - 1) beginUpgrade();
+      else endRound();
       return;
     }
     raf = requestAnimationFrame(loop);
@@ -545,7 +573,11 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
     goldCaught = 0;
     powerCaught = 0;
     playedMs = 0;
-    timeLeft = ROUND_SECONDS;
+    timeLeft = STAGE_SECONDS;
+    stageIndex = 0;
+    upgrade = "";
+    wide = 0;
+    slowRugs = false;
     bills = [];
     pops = [];
     particles = [];
@@ -580,8 +612,9 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
       writeBest(best);
     }
     paintHud();
-    finalEl.textContent = `You caught ${caught} bills for ${score} fun points. Best combo x${Math.min(5, 1 + Math.floor(bestCombo / 3))}. Best in this browser: ${best}. Aer are fun points with no cash value.`;
-    const text = `I caught ${score} MUNY in the FunyMuny press game. Funny money, serious mission.`;
+    score = aerScore(caught, goldCaught, powerCaught);
+    finalEl.textContent = `Score = ${score} Aer. You caught ${caught} bills. Best combo x${Math.min(5, 1 + Math.floor(bestCombo / 3))}. Best in this browser: ${best}. The server credits the same Aer after the signed-round checks. Aer have no cash value.`;
+    const text = `I scored ${score} Aer in the FunyMuny press game. Funny money, serious mission.`;
     shareEl.href = shareHref(text);
     overEl.hidden = false;
     statusEl.textContent = "Round over. The printer wants another shift.";
@@ -632,8 +665,62 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
     pointerDown = false;
   });
 
+  function beginUpgrade() {
+    phase = "upgrade";
+    bills = [];
+    if (!upgradeEl) {
+      stageIndex += 1;
+      timeLeft = STAGE_SECONDS;
+      phase = "playing";
+      return;
+    }
+    upgradeEl.hidden = false;
+    upgradeEl.innerHTML = `<p class="eyebrow">Upgrade</p><h3>${STAGES[stageIndex + 1].name} is next</h3><div class="form-actions">${UPGRADES.map((item) => `<button class="btn btn-buy" type="button" data-upgrade="${item.id}">${item.label}</button>`).join("")}</div>`;
+    upgradeEl.querySelectorAll("[data-upgrade]").forEach((button) => {
+      button.addEventListener("click", () => {
+        upgrade = button.dataset.upgrade;
+        if (upgrade === "wide") wide = 28;
+        if (upgrade === "magnet") magnet = 6;
+        if (upgrade === "slow") slowRugs = true;
+        stageIndex += 1;
+        timeLeft = STAGE_SECONDS;
+        upgradeEl.hidden = true;
+        phase = "playing";
+        statusEl.textContent = `${STAGES[stageIndex].name}. Score = Aer.`;
+        last = performance.now();
+        if (!raf) raf = requestAnimationFrame(loop);
+      });
+    });
+  }
+
   document.getElementById("pressStartBtn").addEventListener("click", startRound);
   document.getElementById("pressAgain").addEventListener("click", startRound);
+  muteBtn?.addEventListener("click", () => {
+    setMuted(!isMuted());
+    muteBtn.textContent = isMuted() ? "Unmute" : "Mute";
+  });
+  const hold = (dir) => {
+    const step = () => {
+      if (!dir.held) return;
+      walletX = clamp(walletX + dir.sign * 8, 72, width - 72);
+      requestAnimationFrame(step);
+    };
+    return step;
+  };
+  [["pressLeft", -1], ["pressRight", 1]].forEach(([id, sign]) => {
+    const button = document.getElementById(id);
+    if (!button) return;
+    const dir = { held: false, sign };
+    const start = (event) => {
+      event.preventDefault();
+      dir.held = true;
+      hold(dir)();
+    };
+    const stop = () => { dir.held = false; };
+    button.addEventListener("pointerdown", start);
+    button.addEventListener("pointerup", stop);
+    button.addEventListener("pointerleave", stop);
+  });
 
   const observer = new IntersectionObserver(
     (entries) => {
@@ -654,6 +741,6 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
   resize();
   paintHud();
   if (reducedMotion) {
-    statusEl.textContent = "Reduced motion is on. Bills drift slowly, and the round still lasts 45 seconds.";
+    statusEl.textContent = "Reduced motion is on. Bills drift slowly across three stages. Score = Aer.";
   }
 }

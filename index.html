@@ -284,22 +284,28 @@
           <div class="section-head">
             <p class="eyebrow">A use for the joke</p>
             <h2>Hit the press. Make it rain MUNY.</h2>
-            <p class="section-lede">A toy press and a 45-second catch game. The bills are pictures. They will not pay the bus fare, and the score is not a token reward.</p>
+            <p class="section-lede">Three press stages: Night press, Money Storm, and a Rug Pull wave. Score = Aer. The server credits the same number after the signed-round checks. Aer have no cash value.</p>
           </div>
           <div class="press-game panel" id="pressGame">
             <div class="press-hud" aria-live="polite">
-              <p>Score <strong id="pressScore">0</strong></p>
-              <p>Time <strong id="pressTime">45</strong></p>
+              <p>Score = Aer <strong id="pressScore">0</strong></p>
+              <p>Time <strong id="pressTime">18</strong></p>
+              <p>Stage <strong id="pressStageName">Night press</strong></p>
               <p>Combo <strong id="pressCombo">x1</strong><span class="press-meter" aria-hidden="true"><span id="pressComboFill"></span></span></p>
               <p>Best <strong id="pressBest">0</strong></p>
             </div>
             <p class="press-power" id="pressPower">No power-up</p>
+            <div class="form-actions">
+              <button class="btn btn-ghost" id="pressMute" type="button">Mute</button>
+              <button class="btn btn-ghost press-nudge" id="pressLeft" type="button">Wallet left</button>
+              <button class="btn btn-ghost press-nudge" id="pressRight" type="button">Wallet right</button>
+            </div>
             <div class="press-stage" id="pressStage">
               <canvas id="pressCanvas" aria-label="Catch the falling FunyMuny bills"></canvas>
               <div class="press-overlay" id="pressStart">
                 <p class="eyebrow">Press game</p>
                 <h3>Catch the rain. Dodge the rugs.</h3>
-                <p>Forty-five seconds. Real $FM bills score. Golden ones score more. Rugs look official and are not. Grab magnet, slow-mo, and 2x when they fall. On a phone, slide the wallet. On a desk, click the bills. Best score stays in this browser.</p>
+                <p>Three stages. Score = Aer: 40 per bill, plus 80 per golden bill, plus 50 per power-up, capped at 3,600. Pick an upgrade between stages. On a phone, slide the wallet or use the left and right buttons. On a desk, click the bills.</p>
                 <button class="btn btn-buy" id="pressStartBtn" type="button">Start the rain</button>
               </div>
               <div class="press-count" id="pressCount" hidden>
@@ -314,6 +320,7 @@
                   <a class="btn btn-ghost" id="pressShare" href="#" target="_blank" rel="noopener noreferrer">Share score on X</a>
                 </div>
               </div>
+              <div class="press-overlay" id="pressUpgrade" hidden></div>
               <p class="press-pause" id="pressPause" hidden>Paused. The rain waits until you look back.</p>
             </div>
             <p class="fine" id="pressStatus">No wallet. No payout. Just a loud little high score.</p>
@@ -480,7 +487,7 @@
           <div class="section-head">
             <p class="eyebrow">Printer games</p>
             <h2>Play with the MUNY, keep the receipts fictional</h2>
-            <p class="section-lede">Daily drops, a weekly brag board, a bill wall, one cosmetic spin, a joke quiz, and a trophy case. Play can earn Aer fun points. Aer has no cash value. No financial advice.</p>
+            <p class="section-lede">Daily drops, a weekly brag board, a bill wall, a free prize wheel, a category quiz, two short Aer games, and a trophy case. Play can earn Aer fun points. Aer has no cash value. No financial advice.</p>
           </div>
           <div class="play-tabs" role="tablist" aria-label="Play">
             <button type="button" class="on" data-play-tab="daily">Daily drop</button>
@@ -488,6 +495,8 @@
             <button type="button" data-play-tab="gallery">Bill wall</button>
             <button type="button" data-play-tab="spin">Spin</button>
             <button type="button" data-play-tab="quiz">Quiz</button>
+            <button type="button" data-play-tab="flip">Coin flip</button>
+            <button type="button" data-play-tab="stack">Stack</button>
             <button type="button" data-play-tab="trophies">Trophies</button>
           </div>
 
@@ -528,33 +537,61 @@
             </label>
             <div class="form-actions">
               <button class="btn btn-buy" id="postBill" type="button">Post the current bill</button>
+              <button class="btn btn-ghost" id="unhideAll" type="button">Unhide all</button>
             </div>
             <div class="gallery-grid" id="galleryGrid"></div>
           </div>
 
           <div class="panel play-panel" data-play-panel="spin" hidden>
             <h3>Spin the printer</h3>
-            <div class="spin-stage">
+            <p class="fine">Free spins only. One a day, plus up to two extras earned by credited press rounds. Drag or flick the wheel. The server picks the prize.</p>
+            <div class="spin-stage" id="spinStage">
               <div class="spin-pointer" aria-hidden="true"></div>
-              <div class="spin-wheel" id="spinWheel" aria-hidden="true"></div>
+              <div class="spin-wheel spin-wheel-3d" id="spinWheel" aria-hidden="true"></div>
             </div>
-            <button class="btn btn-buy" id="spinBtn" type="button">Spin once</button>
-            <p id="spinResult">One free spin a day. Cosmetics only. No tokens, no prizes.</p>
-            <ul class="spin-prizes" aria-label="Cosmetic spins">
-              <li>Midnight ink</li>
-              <li>Candy foil</li>
-              <li>BRRR stamp</li>
-              <li>Streak stamp</li>
-              <li>Fresh stamp</li>
-              <li>Chrome tag</li>
-              <li>Gold marker</li>
-              <li>Printer cheer</li>
-            </ul>
+            <p class="spin-reveal" id="spinReveal" hidden>Ready</p>
+            <button class="btn btn-buy" id="spinBtn" type="button">Use a free spin</button>
+            <p id="spinResult">One free spin a day. Drag or flick the wheel.</p>
+            <div id="spinOdds" class="odds-panel"></div>
           </div>
 
           <div class="panel play-panel" data-play-panel="quiz" hidden>
-            <h3>MUNY quiz</h3>
+            <h3>Category quiz</h3>
+            <p class="fine">Twelve categories, 40 questions each. Pick one or more, choose a difficulty, and play an 8-question round. The server grades the sheet.</p>
+            <div class="quiz-cats" id="quizCats"></div>
+            <label>Difficulty
+              <select id="quizDifficulty">
+                <option value="">Any</option>
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+            </label>
+            <button class="btn btn-buy" id="quizStart" type="button">Start a round</button>
             <div id="quizBox"></div>
+          </div>
+
+          <div class="panel play-panel" data-play-panel="flip" hidden>
+            <h3>Coin flip streak</h3>
+            <p class="fine">The server flips the coin. A correct call grows the streak. Score = Aer, inside the daily cap, up to 1,500 Aer a day from this table.</p>
+            <p class="coin-face" id="flipFace">MUNY</p>
+            <div class="form-actions">
+              <button class="btn btn-buy" id="flipStart" type="button">New streak</button>
+              <button class="btn btn-ghost" id="flipHeads" type="button">Heads</button>
+              <button class="btn btn-ghost" id="flipTails" type="button">Tails</button>
+            </div>
+            <p id="flipNote">Start a streak, then call the coin.</p>
+          </div>
+
+          <div class="panel play-panel" data-play-panel="stack" hidden>
+            <h3>Stack the MUNY</h3>
+            <p class="fine">Drop each bill on the stack. The server replays your tap times. Each kept bill is 40 Aer, up to 2,000 Aer a day from this game.</p>
+            <canvas id="stackCanvas" width="420" height="280" aria-label="Stack the falling MUNY bills"></canvas>
+            <div class="form-actions">
+              <button class="btn btn-buy" id="stackStart" type="button">Start stacking</button>
+              <button class="btn btn-ghost" id="stackDrop" type="button">Drop</button>
+            </div>
+            <p id="stackNote">Start a stack, then drop when the bill lines up.</p>
           </div>
 
           <div class="panel play-panel" data-play-panel="trophies" hidden>
@@ -571,6 +608,11 @@
             <p class="eyebrow">Aer ledger</p>
             <h2>Play, earn Aer, redeem $FM</h2>
             <p class="section-lede">Aer are fun points with no cash value. A dedicated day of real play can approach 100,000 Aer, and the daily account cap is 100,000. A full 1,000,000 Aer can redeem for 10 FM after the faucet opens. The faucet can pause.</p>
+          </div>
+          <div class="panel" id="accountBox">
+            <p class="eyebrow">Guest mode</p>
+            <h3>Playing as a guest</h3>
+            <p class="fine">Sign in to keep Aer across devices. Guests must sign in to redeem.</p>
           </div>
           <div class="aer-grid">
             <div class="panel">

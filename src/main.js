@@ -11,6 +11,7 @@ import { mountPressGame } from "./press-game.js";
 import { mountPlay } from "./play.js";
 import { mountAer } from "./aer.js";
 import { loadLiveStats, mountRoadmap } from "./roadmap.js";
+import { mountArcade } from "./arcade.js";
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lowPower =
@@ -209,6 +210,7 @@ async function boot() {
   const logo = await loadImage("/fm-logo.webp");
   const bill = bindBill(logo, () => playApi?.onPrint());
   const playApi = mountPlay({ bill, toast, shareHref, reducedMotion, aer: aerApi });
+  mountArcade({ aer: aerApi, toast });
   document.getElementById("postBillMaker")?.addEventListener("click", () => {
     document.getElementById("play").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
     document.querySelector('#play .section-body [data-play-tab="gallery"]')?.click();

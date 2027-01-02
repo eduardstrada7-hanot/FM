@@ -1,8 +1,11 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { ensurePlayer } from "./auth.js";
+import { finishStack, guardGame, playFlip, startFlip, startStack } from "./games.js";
 import { clientIp, scoreLooksReal } from "./guard.js";
 import { challengeFor, dateAllowed, yesterday } from "./daily.js";
-import { gradeQuiz, publicQuiz } from "./quiz.js";
+import { CATEGORIES, dealQuiz, gradeAnswer, publicQuestion } from "./quiz.js";
 import { LIMITS, RATES, roundAer } from "./rates.js";
+import { pickSpinPrize, publicSpinOdds } from "./spin-odds.js";
 import { claimOnce, rateLimit, readJson, redis, redisConfigured, withLock, writeJson } from "./redis.js";
 
 const SESSION_TTL = 60 * 60 * 24 * 120;
@@ -12,7 +15,7 @@ function env(name) {
 }
 
 function signingSecret() {
-  return env("AER_SIGNING_SECRET") || env("ADMIN_TOKEN") || env("KV_REST_API_TOKEN") || env("UPSTASH_REDIS_REST_TOKEN") || (process.env.AER_DEV_MEMORY === "true" ? "dev-aer-secret" : "");
+  return env("AER_SIGNING_SECRET") || env("AUTH_SECRET") || env("ADMIN_TOKEN") || env("KV_REST_API_TOKEN") || env("UPSTASH_REDIS_REST_TOKEN") || (process.env.AER_DEV_MEMORY === "true" ? "dev-aer-secret" : "");
 }
 
 export function aerReady() {
@@ -46,7 +49,7 @@ function historyKey(id) {
 }
 
 async function loadSession(id) {
-  if (!/^[a-z0-9]{16,64}$/i.test(String(id || ""))) return null;
+  if (!/^[ags][a-z0-9]{15,63}$/i.test(String(id || ""))) return null;
   return readJson(sessionKey(id));
 }
 
@@ -78,16 +81,24 @@ function blankSession(id, ip) {
     roundsToday: 0,
     printsToday: 0,
     postsToday: 0,
+    quizRoundsToday: 0,
+    quizEarnedToday: 0,
+    flipEarnedToday: 0,
+    stackEarnedToday: 0,
+    spinsUsed: 0,
+    extraSpins: 0,
     caught: 0,
     printed: 0,
     posted: 0,
     quizDay: "",
     spinDay: "",
     spinPrize: null,
+    quizSeen: [],
     daily: { date: "", gold: 0, caught: 0, power: 0, score: 0, combo: 0, done: false, streak: 0, lastDone: "" },
     badges: [],
     lastRedeemAt: 0,
     redeemAddress: "",
+    mergedInto: "",
   };
 }
 
@@ -99,28 +110,39 @@ function rollDay(session) {
     session.roundsToday = 0;
     session.printsToday = 0;
     session.postsToday = 0;
+    session.quizRoundsToday = 0;
+    session.quizEarnedToday = 0;
+    session.flipEarnedToday = 0;
+    session.stackEarnedToday = 0;
+    session.spinsUsed = 0;
+    session.extraSpins = 0;
   }
+  session.quizSeen = Array.isArray(session.quizSeen) ? session.quizSeen : [];
+  session.badges = Array.isArray(session.badges) ? session.badges : [];
   return session;
 }
 
-async function credit(session, amount, reason, ip) {
+async function credit(session, amount, reason, ip, outsideCap = false) {
   return withLock(`fm:aer:lock:${session.id}`, async () => {
     const fresh = rollDay((await loadSession(session.id)) || session);
     const want = Math.max(0, Math.floor(amount));
     if (!want) return 0;
-    const room = Math.max(0, RATES.dailyCap - (fresh.earnedToday || 0));
-    const ipKey = `fm:aer:ip:${ip}:${fresh.day}`;
-    const ipEarned = Number(await redis(["GET", ipKey]) || 0);
-    const ipRoom = Math.max(0, RATES.ipDailyCap - ipEarned);
-    const granted = Math.min(want, room, ipRoom);
-    if (!granted) return 0;
+    let granted = want;
+    if (!outsideCap) {
+      const room = Math.max(0, RATES.dailyCap - (fresh.earnedToday || 0));
+      const ipKey = `fm:aer:ip:${ip}:${fresh.day}`;
+      const ipEarned = Number(await redis(["GET", ipKey]) || 0);
+      const ipRoom = Math.max(0, RATES.ipDailyCap - ipEarned);
+      granted = Math.min(want, room, ipRoom);
+      if (!granted) return 0;
+      fresh.earnedToday += granted;
+      await redis(["INCRBY", ipKey, String(granted)]);
+      await redis(["EXPIRE", ipKey, String(60 * 60 * 48)]);
+    }
     fresh.balance += granted;
-    fresh.earnedToday += granted;
     session.balance = fresh.balance;
     session.earnedToday = fresh.earnedToday;
     session.day = fresh.day;
-    await redis(["INCRBY", ipKey, String(granted)]);
-    await redis(["EXPIRE", ipKey, String(60 * 60 * 48)]);
     await saveSession(fresh);
     await pushHistory(fresh.id, { at: Date.now(), delta: granted, reason, balance: fresh.balance });
     return granted;
@@ -174,56 +196,85 @@ function noteDaily(session, partial, localDate) {
   return false;
 }
 
-export async function createSession(req) {
-  if (!aerReady()) return { configured: false };
-  const ip = clientIp(req);
-  if (!(await rateLimit(`fm:rl:aer:sess:${ip}`, 16, 3600))) {
-    const error = new Error("Too many new Aer ledgers from this network. Try later.");
-    error.status = 429;
+async function playerSession(req, res) {
+  const player = await ensurePlayer(req, res);
+  if (!player) {
+    const error = new Error("The Aer ledger is offline.");
+    error.status = 503;
     throw error;
   }
-  const id = newId("s");
-  const session = blankSession(id, ip);
-  await saveSession(session);
-  return { configured: true, sessionId: id, balance: 0, createdAt: session.createdAt };
+  let session = await loadSession(player.id);
+  if (!session) {
+    session = blankSession(player.id, clientIp(req));
+    await saveSession(session);
+  }
+  if (session.mergedInto) {
+    const error = new Error("This guest ledger was merged into an account. Sign in again.");
+    error.status = 401;
+    throw error;
+  }
+  return { player, session: rollDay(session) };
 }
 
-export async function sessionState(sessionId) {
+export async function mergeSession(guestId, accountId) {
+  const guest = await loadSession(guestId);
+  let account = await loadSession(accountId);
+  if (!account) account = blankSession(accountId, guest?.ip || "");
+  rollDay(account);
+  if (guest && !guest.mergedInto) {
+    rollDay(guest);
+    account.balance += guest.balance || 0;
+    if (guest.day === account.day) {
+      account.earnedToday = Math.min(RATES.dailyCap, (account.earnedToday || 0) + (guest.earnedToday || 0));
+      account.roundsToday = Math.min(RATES.roundsPerDay, (account.roundsToday || 0) + (guest.roundsToday || 0));
+      account.quizEarnedToday = (account.quizEarnedToday || 0) + (guest.quizEarnedToday || 0);
+      account.flipEarnedToday = (account.flipEarnedToday || 0) + (guest.flipEarnedToday || 0);
+      account.stackEarnedToday = (account.stackEarnedToday || 0) + (guest.stackEarnedToday || 0);
+    }
+    account.caught = (account.caught || 0) + (guest.caught || 0);
+    account.printed = (account.printed || 0) + (guest.printed || 0);
+    account.posted = (account.posted || 0) + (guest.posted || 0);
+    account.badges = [...new Set([...(account.badges || []), ...(guest.badges || [])])];
+    account.quizSeen = [...new Set([...(account.quizSeen || []), ...(guest.quizSeen || [])])].slice(-400);
+    account.createdAt = Math.min(account.createdAt || Date.now(), guest.createdAt || Date.now());
+    guest.mergedInto = accountId;
+    guest.balance = 0;
+    await saveSession(guest);
+    await pushHistory(account.id, { at: Date.now(), delta: 0, reason: "Guest progress merged", balance: account.balance });
+  }
+  await saveSession(account);
+}
+
+export async function sessionState(req, res) {
   if (!aerReady()) return { configured: false, balance: 0, history: [] };
-  const session = await loadSession(sessionId);
-  if (!session) return { configured: true, missing: true, balance: 0, history: [] };
-  rollDay(session);
+  const { player, session } = await playerSession(req, res);
+  const spinsLeft = Math.max(0, 1 + (session.extraSpins || 0) - (session.spinsUsed || 0));
   return {
     configured: true,
     sessionId: session.id,
+    kind: player.kind,
+    canRedeem: player.kind === "account",
     balance: session.balance,
     createdAt: session.createdAt,
     earnedToday: session.earnedToday,
     dailyCap: RATES.dailyCap,
+    spinsLeft,
+    spinOdds: publicSpinOdds(),
+    quizCategories: CATEGORIES,
     history: await readHistory(session.id),
     badges: session.badges,
     redeemable: Math.floor(session.balance / 1_000_000),
   };
 }
 
-async function requireSession(sessionId) {
-  const session = await loadSession(sessionId);
-  if (!session) {
-    const error = new Error("Start a fresh Aer ledger first.");
-    error.status = 401;
-    throw error;
-  }
-  return rollDay(session);
-}
-
-export async function startRound(req, body) {
+export async function startRound(req, res) {
   const ip = clientIp(req);
   if (!(await rateLimit(`fm:rl:aer:round:${ip}`, 30, 3600))) {
     const error = new Error("The press needs a short break.");
     error.status = 429;
     throw error;
   }
-  const session = await requireSession(body.sessionId);
+  const { session } = await playerSession(req, res);
   if (!(await rateLimit(`fm:rl:aer:round:sess:${session.id}`, 24, 3600))) {
     const error = new Error("This Aer ledger already started enough catch rounds.");
     error.status = 429;
@@ -241,9 +292,9 @@ export async function startRound(req, body) {
   return { token, startedAt };
 }
 
-export async function finishRound(req, body) {
+export async function finishRound(req, res, body) {
   const ip = clientIp(req);
-  const session = await requireSession(body.sessionId);
+  const { session } = await playerSession(req, res);
   const token = String(body.token || "");
   const [roundId, sessionId, startedAt, mac] = token.split(".");
   if (!roundId || sessionId !== session.id || !safeEqual(mac, sign(`${roundId}.${sessionId}.${startedAt}`))) {
@@ -259,13 +310,19 @@ export async function finishRound(req, body) {
   }
   const wall = Date.now() - Number(startedAt);
   const durationMs = Number(body.durationMs);
-  if (wall < LIMITS.roundMinWallMs || wall > LIMITS.roundMaxWallMs || durationMs > wall + 4000) {
+  if (wall < LIMITS.roundMinWallMs || wall > LIMITS.roundMaxWallMs || durationMs > wall + 8000) {
     const error = new Error("That round timing does not match a real press shift.");
     error.status = 400;
     throw error;
   }
-  if (!scoreLooksReal(body)) {
-    const error = new Error("That score does not match a real 45-second round.");
+  const expected = roundAer(body);
+  if (Number(body.score) !== expected) {
+    const error = new Error("Score must equal the Aer this shift earned.");
+    error.status = 400;
+    throw error;
+  }
+  if (!scoreLooksReal({ ...body, score: expected })) {
+    const error = new Error("That score does not match a real press shift.");
     error.status = 400;
     throw error;
   }
@@ -273,7 +330,7 @@ export async function finishRound(req, body) {
   const gold = Math.floor(Number(body.gold) || 0);
   const power = Math.floor(Number(body.power) || 0);
   const seconds = Math.max(1, durationMs / 1000);
-  if (caught / seconds > 5.5 || gold > 48 || power > 28 || gold > caught) {
+  if (caught / seconds > 6 || gold > 70 || power > 36 || gold > caught) {
     const error = new Error("That catch rate is faster than the press can print.");
     error.status = 400;
     throw error;
@@ -287,62 +344,103 @@ export async function finishRound(req, body) {
   await writeJson(`fm:aer:round:${roundId}`, round, 60 * 30);
   session.roundsToday += 1;
   session.caught += caught;
+  if ((session.extraSpins || 0) < RATES.extraSpinsPerDay) session.extraSpins = (session.extraSpins || 0) + 1;
   const dailyDone = noteDaily(session, {
-    gold: Math.floor(Number(body.gold) || 0),
+    gold,
     caught,
-    power: Math.floor(Number(body.power) || 0),
-    score: Math.floor(Number(body.score) || 0),
+    power,
+    score: expected,
     combo: Math.floor(Number(body.combo) || 0),
   }, body.localDate);
   await saveSession(session);
-  const gained = await credit(session, roundAer(body), "Catch round", ip);
+  const gained = await credit(session, expected, "Catch round", ip);
   let dailyGain = 0;
   if (dailyDone) dailyGain = await credit(session, RATES.dailyChallenge, "Daily challenge", ip);
   const badgeGain = await checkBadges(session, ip);
   return {
     gained: gained + dailyGain + badgeGain,
+    score: expected,
     balance: session.balance,
     dailyDone,
+    spinsLeft: Math.max(0, 1 + (session.extraSpins || 0) - (session.spinsUsed || 0)),
   };
 }
 
-export async function startQuiz(req, body) {
+export async function startQuiz(req, res, body) {
   const ip = clientIp(req);
-  if (!(await rateLimit(`fm:rl:aer:quiz:${ip}`, 12, 3600))) {
+  if (!(await rateLimit(`fm:rl:aer:quiz:${ip}`, 20, 3600))) {
     const error = new Error("The quiz printer needs a short break.");
     error.status = 429;
     throw error;
   }
-  const session = await requireSession(body.sessionId);
-  if (!(await rateLimit(`fm:rl:aer:quiz:sess:${session.id}`, 6, 3600))) {
-    const error = new Error("This Aer ledger already opened enough quiz sheets.");
+  const { session } = await playerSession(req, res);
+  if ((session.quizRoundsToday || 0) >= RATES.quizRoundsPerDay) {
+    const error = new Error("Today’s quiz rounds are done.");
     error.status = 429;
     throw error;
   }
+  const dealt = dealQuiz({
+    categories: body.categories,
+    difficulty: body.difficulty,
+    seen: session.quizSeen,
+    count: 8,
+  });
+  if (dealt.length < 4) {
+    const error = new Error("Pick at least one category with questions left.");
+    error.status = 400;
+    throw error;
+  }
   const quizId = newId("q");
-  await writeJson(`fm:aer:quiz:${quizId}`, { quizId, sessionId: session.id, startedAt: Date.now(), used: false }, 60 * 30);
-  return { quizId, questions: publicQuiz() };
+  await writeJson(`fm:aer:quiz:${quizId}`, {
+    quizId,
+    sessionId: session.id,
+    startedAt: Date.now(),
+    used: false,
+    ids: dealt.map((item) => item.id),
+  }, 60 * 30);
+  return { quizId, questions: dealt.map(publicQuestion), categories: CATEGORIES };
 }
 
-export async function finishQuiz(req, body) {
+export async function finishQuiz(req, res, body) {
   const ip = clientIp(req);
-  const session = await requireSession(body.sessionId);
+  const { session } = await playerSession(req, res);
   const quiz = await readJson(`fm:aer:quiz:${body.quizId}`);
   if (!quiz || quiz.used || quiz.sessionId !== session.id) {
     const error = new Error("That quiz sheet is closed.");
     error.status = 400;
     throw error;
   }
-  if (Date.now() - quiz.startedAt < LIMITS.quizMinMs) {
-    const error = new Error("Read the jokes. The printer noticed the speed-run.");
-    error.status = 400;
-    throw error;
-  }
-  const score = gradeQuiz(body.answers);
-  if (score == null) {
+  const answers = Array.isArray(body.answers) ? body.answers : [];
+  if (answers.length !== quiz.ids.length) {
     const error = new Error("Send every quiz answer.");
     error.status = 400;
     throw error;
+  }
+  const elapsed = Date.now() - quiz.startedAt;
+  if (elapsed < LIMITS.quizMinMs || elapsed < quiz.ids.length * LIMITS.quizMinPerQuestionMs) {
+    const error = new Error("Read the questions. The printer noticed the speed-run.");
+    error.status = 400;
+    throw error;
+  }
+  let score = 0;
+  let streak = 0;
+  let bestStreak = 0;
+  let raw = 0;
+  for (let i = 0; i < quiz.ids.length; i += 1) {
+    const ok = gradeAnswer(quiz.ids[i], answers[i]);
+    if (ok == null) {
+      const error = new Error("That quiz sheet is closed.");
+      error.status = 400;
+      throw error;
+    }
+    if (ok) {
+      score += 1;
+      streak += 1;
+      bestStreak = Math.max(bestStreak, streak);
+      raw += RATES.quizCorrect + (streak >= 3 ? RATES.quizStreak : 0);
+    } else {
+      streak = 0;
+    }
   }
   if (!(await claimOnce(`fm:aer:quizused:${quiz.quizId}`, 60 * 30))) {
     const error = new Error("That quiz sheet is closed.");
@@ -351,54 +449,57 @@ export async function finishQuiz(req, body) {
   }
   quiz.used = true;
   await writeJson(`fm:aer:quiz:${body.quizId}`, quiz, 60 * 30);
-  let gained = 0;
-  if (session.quizDay !== session.day) {
-    session.quizDay = session.day;
-    await saveSession(session);
-    gained += await credit(session, RATES.quiz, "MUNY quiz", ip);
-    gained += await awardBadge(session, "quiz", ip);
-  }
-  return { score, gained, balance: session.balance };
+  session.quizRoundsToday = (session.quizRoundsToday || 0) + 1;
+  session.quizSeen = [...new Set([...(session.quizSeen || []), ...quiz.ids])].slice(-400);
+  session.quizDay = session.day;
+  const room = Math.max(0, RATES.quizDailyCap - (session.quizEarnedToday || 0));
+  const want = Math.min(raw, room);
+  session.quizEarnedToday = (session.quizEarnedToday || 0) + want;
+  await saveSession(session);
+  let gained = await credit(session, want, "Quiz round", ip);
+  gained += await awardBadge(session, "quiz", ip);
+  return { score, total: quiz.ids.length, streak: bestStreak, gained, balance: session.balance };
 }
 
-export async function claimSpin(req, body) {
+export async function claimSpin(req, res) {
   const ip = clientIp(req);
-  const session = await requireSession(body.sessionId);
-  if (!(await rateLimit(`fm:rl:aer:spin:sess:${session.id}`, 4, 3600))) {
+  const { session } = await playerSession(req, res);
+  if (!(await rateLimit(`fm:rl:aer:spin:sess:${session.id}`, 8, 3600))) {
     const error = new Error("The spin wheel needs a pause.");
     error.status = 429;
     throw error;
   }
-  const prizes = [
-    { id: "ink:midnight", label: "Midnight press ink" },
-    { id: "ink:candy", label: "Candy foil ink" },
-    { id: "stamp:brrr", label: "BRRR stamp" },
-    { id: "stamp:streak", label: "On a streak stamp" },
-    { id: "stamp:fresh", label: "Fresh ink stamp" },
-    { id: "graffiti:chrome", label: "Chrome tag" },
-    { id: "graffiti:goldtag", label: "Gold marker" },
-    { id: "cheer", label: "A loud printer cheer" },
-  ];
-  if (session.spinDay === session.day && session.spinPrize) {
-    return { prize: session.spinPrize, gained: 0, balance: session.balance, already: true };
+  const allowed = 1 + (session.extraSpins || 0);
+  if ((session.spinsUsed || 0) >= allowed) {
+    const error = new Error("No free spins left today. A credited press round can earn an extra spin.");
+    error.status = 429;
+    throw error;
   }
-  const prize = prizes[Math.floor(Math.random() * prizes.length)];
+  const prize = pickSpinPrize((max) => randomInt(max));
+  session.spinsUsed = (session.spinsUsed || 0) + 1;
   session.spinDay = session.day;
-  session.spinPrize = prize;
+  session.spinPrize = { id: prize.id, label: prize.label, aer: prize.aer, index: prize.index };
   await saveSession(session);
-  let gained = await credit(session, RATES.spin, "Printer spin", ip);
-  gained += await awardBadge(session, "spin", ip);
-  return { prize, gained, balance: session.balance, already: false };
+  const gained = await credit(session, prize.aer, `Spin: ${prize.label}`, ip, true);
+  const badgeGain = await awardBadge(session, "spin", ip);
+  return {
+    prize: session.spinPrize,
+    gained: gained + badgeGain,
+    prizeAer: gained,
+    balance: session.balance,
+    spinsLeft: Math.max(0, allowed - session.spinsUsed),
+    odds: publicSpinOdds(),
+  };
 }
 
-export async function claimPrint(req, body) {
+export async function claimPrint(req, res) {
   const ip = clientIp(req);
   if (!(await rateLimit(`fm:rl:aer:print:${ip}`, 16, 3600))) {
     const error = new Error("The print counter needs a pause.");
     error.status = 429;
     throw error;
   }
-  const session = await requireSession(body.sessionId);
+  const { session } = await playerSession(req, res);
   if (session.printsToday >= RATES.printsPerDay) {
     return { gained: 0, balance: session.balance, capped: true };
   }
@@ -410,10 +511,49 @@ export async function claimPrint(req, body) {
   return { gained, balance: session.balance };
 }
 
+export async function startFlipRound(req, res) {
+  const { session } = await playerSession(req, res);
+  await guardGame(clientIp(req), session.id, "flip", 40);
+  return startFlip(session);
+}
+
+export async function playFlipRound(req, res, body) {
+  const ip = clientIp(req);
+  const { session } = await playerSession(req, res);
+  const result = await playFlip(session, body);
+  let gained = 0;
+  if (result.win) {
+    const room = Math.max(0, RATES.flipDailyCap - (session.flipEarnedToday || 0));
+    const want = Math.min(result.aer, room);
+    session.flipEarnedToday = (session.flipEarnedToday || 0) + want;
+    await saveSession(session);
+    gained = await credit(session, want, "Coin flip streak", ip);
+  }
+  return { ...result, gained, balance: session.balance };
+}
+
+export async function startStackRound(req, res) {
+  const { session } = await playerSession(req, res);
+  await guardGame(clientIp(req), session.id, "stack", 30);
+  return startStack(session);
+}
+
+export async function finishStackRound(req, res, body) {
+  const ip = clientIp(req);
+  const { session } = await playerSession(req, res);
+  const result = await finishStack(session, body);
+  const room = Math.max(0, RATES.stackDailyCap - (session.stackEarnedToday || 0));
+  const want = Math.min(result.aer, room);
+  session.stackEarnedToday = (session.stackEarnedToday || 0) + want;
+  await saveSession(session);
+  const gained = await credit(session, want, "Stack the MUNY", ip);
+  return { ...result, gained, balance: session.balance };
+}
+
 export async function creditGalleryPost(sessionId, ip) {
   if (!aerReady() || !sessionId) return 0;
   const session = await loadSession(sessionId);
-  if (!session) return 0;
+  if (!session || session.mergedInto) return 0;
   rollDay(session);
   if (session.postsToday >= RATES.galleriesPerDay) return 0;
   session.postsToday += 1;
@@ -452,4 +592,14 @@ export async function refundRedeem(sessionId, amount, reason) {
   });
 }
 
-export { loadSession, saveSession, requireSession };
+export async function requireAccountSession(req, res) {
+  const { player, session } = await playerSession(req, res);
+  if (player.kind !== "account") {
+    const error = new Error("Sign in to redeem. Guest Aer stays banked until you sign in.");
+    error.status = 403;
+    throw error;
+  }
+  return session;
+}
+
+export { loadSession, saveSession, playerSession };

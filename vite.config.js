@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import { handleGallery } from "./api/_lib/gallery.js";
 import { handleScores } from "./api/_lib/scores.js";
-import { handleAdmin, handleAer, handleFaucet, handleStatus } from "./api/_lib/routes.js";
+import { handleAdmin, handleAer, handleAuthRoute, handleFaucet, handleStatus } from "./api/_lib/routes.js";
 import { loadSoladaStats } from "./api/_lib/solada.js";
 import { send } from "./api/_lib/guard.js";
 
@@ -26,6 +26,10 @@ function apiPlugin() {
           }
           if (path === "/api/aer") {
             await handleAer(req, res);
+            return;
+          }
+          if (path === "/api/auth") {
+            await handleAuthRoute(req, res);
             return;
           }
           if (path === "/api/faucet") {

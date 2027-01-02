@@ -1,6 +1,7 @@
-import { creditGalleryPost } from "./aer.js";
+import { creditGalleryPost, playerSession } from "./aer.js";
+import { ensurePlayer, loadProfile, saveProfile } from "./auth.js";
 import { cleanNickname, cleanText, clientIp, hasProfanity, readJson, send } from "./guard.js";
-import { rateLimit, redis, redisConfigured } from "./redis.js";
+import { rateLimit, readJson as readStore, redis, redisConfigured, writeJson } from "./redis.js";
 
 const SETTINGS_KEYS = [
   "name", "face", "graffitiName", "graffitiOn", "denom", "ink", "primary", "secondary", "accent",
@@ -47,15 +48,17 @@ function cleanThumb(thumb) {
   return value;
 }
 
-async function readGallery() {
+async function readGallery(hidden) {
   const ids = (await redis(["LRANGE", "fm:gallery", "0", "23"])) || [];
+  const skip = new Set(hidden || []);
   const bills = [];
   for (const id of ids) {
+    if (skip.has(id)) continue;
     const raw = await redis(["GET", `fm:bill:${id}`]);
     if (!raw) continue;
     try {
       const bill = JSON.parse(raw);
-      if ((bill.reports || 0) >= 3) continue;
+      if (bill.removed) continue;
       bills.push({
         id: bill.id,
         nickname: bill.nickname,
@@ -71,6 +74,38 @@ async function readGallery() {
   return bills;
 }
 
+export async function listReports() {
+  const ids = (await redis(["LRANGE", "fm:reports", "0", "49"])) || [];
+  const rows = [];
+  for (const id of ids) {
+    const row = await readStore(`fm:report:${id}`);
+    if (row) rows.push(row);
+  }
+  return rows;
+}
+
+export async function reviewReport(id, action) {
+  const report = await readStore(`fm:report:${id}`);
+  if (!report) {
+    const error = new Error("No report with that id.");
+    error.status = 404;
+    throw error;
+  }
+  if (action === "remove") {
+    const raw = await redis(["GET", `fm:bill:${report.billId}`]);
+    if (raw) {
+      const bill = JSON.parse(raw);
+      bill.removed = true;
+      await redis(["SET", `fm:bill:${report.billId}`, JSON.stringify(bill)]);
+    }
+    report.status = "removed";
+  } else {
+    report.status = "dismissed";
+  }
+  await writeJson(`fm:report:${id}`, report, 60 * 60 * 24 * 90);
+  return report;
+}
+
 export async function handleGallery(req, res) {
   if (req.method === "OPTIONS") {
     res.statusCode = 204;
@@ -84,7 +119,14 @@ export async function handleGallery(req, res) {
   try {
     const url = new URL(req.url || "/", "http://localhost");
     if (req.method === "GET") {
-      send(res, 200, { configured: true, bills: await readGallery() });
+      let hidden = [];
+      try {
+        const player = await ensurePlayer(req, res);
+        if (player) hidden = (await loadProfile(player.id)).hidden || [];
+      } catch {
+        hidden = [];
+      }
+      send(res, 200, { configured: true, bills: await readGallery(hidden), hiddenCount: hidden.length });
       return;
     }
     if (req.method !== "POST") {
@@ -94,6 +136,28 @@ export async function handleGallery(req, res) {
     const body = await readJson(req);
     const ip = clientIp(req);
     const action = body.action || (url.pathname.endsWith("/like") ? "like" : url.pathname.endsWith("/report") ? "report" : "post");
+
+    if (action === "hide" || action === "unhide-all") {
+      const player = await ensurePlayer(req, res);
+      if (!player) {
+        send(res, 503, { error: "The wall needs the ledger keys before hides can be saved." });
+        return;
+      }
+      const profile = await loadProfile(player.id);
+      if (action === "unhide-all") {
+        profile.hidden = [];
+      } else {
+        const id = cleanText(body.id, 40);
+        if (!id) {
+          send(res, 400, { error: "Missing bill." });
+          return;
+        }
+        profile.hidden = [...new Set([...(profile.hidden || []), id])].slice(0, 200);
+      }
+      await saveProfile(player.id, profile);
+      send(res, 200, { configured: true, bills: await readGallery(profile.hidden), hiddenCount: profile.hidden.length });
+      return;
+    }
 
     if (action === "like" || action === "report") {
       const id = cleanText(body.id, 40);
@@ -118,10 +182,27 @@ export async function handleGallery(req, res) {
       await redis(["EXPIRE", seenKey, String(60 * 60 * 24 * 30)]);
       if (added) {
         if (action === "like") bill.likes = (bill.likes || 0) + 1;
-        else bill.reports = (bill.reports || 0) + 1;
+        else {
+          bill.reports = (bill.reports || 0) + 1;
+          const reportId = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+          await writeJson(`fm:report:${reportId}`, {
+            id: reportId,
+            billId: id,
+            nickname: bill.nickname,
+            status: "open",
+            at: Date.now(),
+          }, 60 * 60 * 24 * 90);
+          await redis(["LPUSH", "fm:reports", reportId]);
+          await redis(["LTRIM", "fm:reports", "0", "99"]);
+        }
         await redis(["SET", `fm:bill:${id}`, JSON.stringify(bill)]);
       }
-      send(res, 200, { configured: true, likes: bill.likes || 0, hidden: (bill.reports || 0) >= 3 });
+      send(res, 200, {
+        configured: true,
+        likes: bill.likes || 0,
+        reported: action === "report",
+        note: action === "report" ? "Report sent for review. The bill stays on the wall." : "",
+      });
       return;
     }
 
@@ -144,7 +225,14 @@ export async function handleGallery(req, res) {
     await redis(["EXPIRE", `fm:bill:${id}`, String(60 * 60 * 24 * 45)]);
     await redis(["LPUSH", "fm:gallery", id]);
     await redis(["LTRIM", "fm:gallery", "0", "39"]);
-    const aer = await creditGalleryPost(body.sessionId, ip);
+    let playerId = "";
+    try {
+      const { player } = await playerSession(req, res);
+      playerId = player.id;
+    } catch {
+      playerId = "";
+    }
+    const aer = await creditGalleryPost(playerId, ip);
     send(res, 200, { configured: true, aer, bill: { id, nickname, likes: 0, thumb, settings, at: bill.at } });
   } catch (error) {
     const tooLarge = error?.message === "too-large";

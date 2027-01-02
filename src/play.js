@@ -1,4 +1,5 @@
 import { INK_PRESETS, STAMP_CHOICES } from "./bill.js";
+import { mountSpinWheel } from "./spin-wheel.js";
 
 const UNLOCK_KEY = "funymuny-unlocks";
 const DAILY_KEY = "funymuny-daily";
@@ -339,7 +340,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
   function paintGallery(bills, localOnly) {
     document.getElementById("galleryNote").textContent = localOnly
       ? "This wall lives in this browser until the gallery keys are set in Vercel."
-      : "Public wall. Photos stay off the wall. Likes are for fun.";
+      : "Public wall. Hide for me removes a bill only from your wall. Report sends it for review and leaves it up.";
     const grid = document.getElementById("galleryGrid");
     if (!bills.length) {
       grid.innerHTML = "<p class=\"fine\">No bills on the wall yet. Print one and post it.</p>";
@@ -352,6 +353,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
         <div class="form-actions">
           <button class="btn btn-small" type="button" data-like>Like</button>
           <button class="btn btn-small btn-ghost" type="button" data-remix>Remix</button>
+          <button class="btn btn-small btn-ghost" type="button" data-hide>Hide for me</button>
           <button class="btn btn-small btn-ghost" type="button" data-report>Report</button>
         </div>
       </article>
@@ -365,6 +367,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
       });
       card.querySelector("[data-like]").addEventListener("click", () => likeBill(item, localOnly));
       card.querySelector("[data-report]").addEventListener("click", () => reportBill(item, localOnly));
+      card.querySelector("[data-hide]").addEventListener("click", () => hideBill(item, localOnly));
     });
   }
 
@@ -410,7 +413,41 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "report", id: item.id, clientId: clientId() }),
       });
-      toast(data.hidden ? "Thanks. That bill left the wall." : "Report saved.");
+      toast(data.note || "Report sent for review. The bill stays on the wall.");
+      refreshGallery();
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
+  async function hideBill(item, localOnly) {
+    if (localOnly) {
+      writeJson(LOCAL_GALLERY, localGallery().filter((billItem) => billItem.id !== item.id));
+      paintGallery(localGallery(), true);
+      toast("Hidden on this browser.");
+      return;
+    }
+    try {
+      await api("/api/gallery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "hide", id: item.id }),
+      });
+      toast("Hidden for you. Unhide all brings the wall back.");
+      refreshGallery();
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
+  async function unhideAll() {
+    try {
+      await api("/api/gallery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "unhide-all" }),
+      });
+      toast("Hidden bills are back on your wall.");
       refreshGallery();
     } catch (error) {
       toast(error.message);
@@ -437,7 +474,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
       await api("/api/gallery", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nickname: nick, settings, thumb, clientId: clientId(), sessionId: aer?.sessionId?.() || "" }),
+        body: JSON.stringify({ nickname: nick, settings, thumb, clientId: clientId() }),
       });
       toast("Bill posted to the wall.");
     } catch (error) {
@@ -456,52 +493,81 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
     aer?.refresh?.();
   }
 
-  function paintSpin() {
-    const today = localDate();
-    const saved = readJson(SPIN_KEY, {});
-    const button = document.getElementById("spinBtn");
+  const wheelUi = mountSpinWheel({
+    reducedMotion,
+    onFlick: () => spin(),
+  });
+  let spinning = false;
+
+  function paintOdds(odds) {
+    const box = document.getElementById("spinOdds");
+    if (!box || !odds?.prizes) return;
+    box.innerHTML = `<p class="fine">Published odds. Expected value about ${Math.round(odds.expectedAer)} Aer per spin. Prizes bank outside the 100,000 daily play cap. The jackpot is 1 in 10,000.</p>
+      <ul class="spin-prizes">${odds.prizes.map((prize) => `<li>${prize.index + 1}. ${prize.label} · ${(prize.odds * 100).toFixed(2)}%</li>`).join("")}</ul>`;
+  }
+
+  async function paintSpin() {
     const result = document.getElementById("spinResult");
-    if (saved.date === today) {
-      button.disabled = true;
-      result.textContent = `Today’s spin: ${saved.label}. One cosmetic spin per local day.`;
-    } else {
-      button.disabled = false;
-      result.textContent = "One free spin a day. Cosmetics only. No tokens, no prizes.";
+    const state = aer?.state?.() || {};
+    paintOdds(state.spinOdds);
+    if (result) {
+      result.textContent = state.configured
+        ? `${state.spinsLeft ?? 1} free spin${(state.spinsLeft ?? 1) === 1 ? "" : "s"} left today. Drag or flick the wheel. No purchase and no paid re-spin.`
+        : "The wheel needs the Aer ledger before a spin can pay.";
     }
   }
 
   async function spin() {
-    const today = localDate();
-    const saved = readJson(SPIN_KEY, {});
-    if (saved.date === today) return;
-    let prize = SPIN_PRIZES[Math.floor(Math.random() * SPIN_PRIZES.length)];
+    if (spinning) return;
+    spinning = true;
     const remote = await aer?.spin?.();
-    if (remote?.prize) prize = remote.prize;
-    const wheel = document.getElementById("spinWheel");
-    const index = Math.max(0, SPIN_PRIZES.findIndex((item) => item.id === prize.id));
-    const slice = 360 / SPIN_PRIZES.length;
-    const turn = 360 * 5 - (index * slice + slice / 2);
-    if (!reducedMotion) wheel.style.transform = `rotate(${turn}deg)`;
-    const finish = () => {
-      if (prize.id !== "cheer") grant(prize.id);
-      writeJson(SPIN_KEY, { date: today, label: prize.label, id: prize.id });
-      award("spin");
+    if (!remote?.prize) {
+      spinning = false;
       paintSpin();
-      toast(prize.id === "cheer" ? "The printer cheered. No prize, just noise." : `Unlocked ${prize.label}.`);
-    };
-    if (reducedMotion) finish();
-    else window.setTimeout(finish, 1800);
+      return;
+    }
+    await wheelUi.land(remote.prize.index, 10);
+    const cosmetic = SPIN_PRIZES.find((prize) => prize.id !== "cheer" && !unlocks().has(prize.id));
+    if (cosmetic) grant(cosmetic.id);
+    wheelUi.reveal(`${remote.prize.label}`);
+    award("spin");
+    toast(cosmetic ? `Spin landed on ${remote.prize.label}. ${cosmetic.label} unlocked.` : `Spin landed on ${remote.prize.label}.`);
+    spinning = false;
+    paintSpin();
   }
 
   let quizAnswers = [];
   let serverQuiz = null;
 
+  function selectedCategories() {
+    return [...document.querySelectorAll("#quizCats input:checked")].map((input) => input.value);
+  }
+
   async function beginQuiz() {
     quizIndex = 0;
     quizScore = 0;
     quizAnswers = [];
-    serverQuiz = (await aer?.startQuiz?.()) || null;
+    const categories = selectedCategories();
+    const difficulty = document.getElementById("quizDifficulty")?.value || "";
+    const started = await aer?.startQuiz?.({ categories, difficulty });
+    serverQuiz = started?.questions || null;
+    if (!serverQuiz) {
+      document.getElementById("quizBox").innerHTML = `<p class="fine">The quiz could not start. Pick at least one category and try again after the Aer ledger is on.</p>`;
+      return;
+    }
     paintQuiz();
+  }
+
+  function paintQuizSetup(categories) {
+    const box = document.getElementById("quizCats");
+    if (!box) return;
+    const list = categories?.length ? categories : [
+      { id: "money", label: "Money" }, { id: "crypto", label: "Crypto" }, { id: "animals", label: "Animals" },
+      { id: "movies", label: "Movies" }, { id: "history", label: "History" }, { id: "science", label: "Science" },
+      { id: "geography", label: "Geography" }, { id: "sports", label: "Sports" }, { id: "music", label: "Music" },
+      { id: "food", label: "Food" }, { id: "space", label: "Space" }, { id: "pop", label: "Pop culture" },
+    ];
+    box.innerHTML = list.map((item) => `<label class="chip"><input type="checkbox" value="${item.id}" checked /> ${item.label}</label>`).join("");
   }
 
   function paintQuiz() {
@@ -514,7 +580,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
           <p class="eyebrow">Your type</p>
           <h3>${result.title}</h3>
           <p>${result.line}</p>
-          <p class="fine">You got ${score} of ${questions.length}. This is a joke quiz, not financial advice.</p>
+          <p class="fine">You got ${score} of ${questions.length}. Correct answers earn Aer on the server. This is not financial advice.</p>
           <div class="form-actions">
             <a class="btn btn-buy" id="quizShare" target="_blank" rel="noopener noreferrer" href="${shareHref(`I got ${result.title} on the FunyMuny quiz. Funny money, serious mission.`)}">Share on X</a>
             <button class="btn btn-ghost" id="quizAgain" type="button">Try again</button>
@@ -529,6 +595,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
         box.innerHTML = `<p class="fine">Checking the joke sheet…</p>`;
         aer?.finishQuiz?.(quizAnswers).then((graded) => {
           showResult(Number.isFinite(graded?.score) ? graded.score : quizScore);
+          if (graded?.gained) toast(`+${graded.gained} Aer`);
         });
       } else {
         showResult(quizScore);
@@ -560,6 +627,8 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
     toast("Today’s bill is on the press.");
   });
   document.getElementById("spinBtn").addEventListener("click", spin);
+  document.getElementById("quizStart")?.addEventListener("click", beginQuiz);
+  document.getElementById("unhideAll")?.addEventListener("click", unhideAll);
   document.getElementById("postBill").addEventListener("click", postBill);
   document.getElementById("scoreForm").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -616,8 +685,13 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
 
   paintDaily();
   paintSpin();
-  beginQuiz();
+  paintQuizSetup(aer?.state?.()?.quizCategories);
+  document.getElementById("quizBox").innerHTML = `<p class="fine">Pick one or more categories, then start a round. Questions do not repeat in this session.</p>`;
   paintTrophies();
+  aer?.refresh?.().then((state) => {
+    paintSpin();
+    paintQuizSetup(state?.quizCategories);
+  });
   refreshScores();
   refreshGallery();
   checkBadges();
@@ -650,7 +724,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
     onRound(round) {
       lastRound = round;
       noteDaily({ score: round.score, combo: round.combo });
-      document.getElementById("scoreHint").textContent = `Last round: ${round.score} fun points. Sign the sheet if you want.`;
+      document.getElementById("scoreHint").textContent = `Last round: ${round.score} Aer. Score = Aer. Sign the sheet if you want.`;
       refreshScores();
       aer?.finishRound?.({ ...round, localDate: localDate() });
     },
