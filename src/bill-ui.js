@@ -1,4 +1,5 @@
 import {
+  BILL_FONTS,
   INK_PRESETS,
   STAMP_CHOICES,
   billId,
@@ -8,6 +9,7 @@ import {
   renderBill,
   resolveInk,
 } from "./bill.js";
+import { decodeFacePhoto, defaultCrop } from "./face-photo.js";
 
 const PAPERS = [
   ["crisp", "Crisp"],
@@ -118,6 +120,13 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
     mascot: "grin",
     photo: null,
     photoSource: null,
+    crop: { zoom: 1, panX: 0, panY: 0, rotate: 0 },
+    nameFont: "fraunces",
+    faceFont: "mono",
+    nameArc: false,
+    faceArc: false,
+    textFinish: "flat",
+    layerOrder: ["graffiti", "signature", "stamps", "watermark"],
     stamps: [],
     graffitiStyle: "spray",
     graffitiSeed: Math.floor(Math.random() * 1_000_000_000),
@@ -137,9 +146,9 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
 
   function options() {
     const ink = resolveInk(state);
-    const photoKey = `${state.faceFilter}|${ink.ink}|${state.photoSource ? "1" : "0"}`;
+    const photoKey = `${state.faceFilter}|${ink.ink}|${state.photoSource ? "1" : "0"}|${state.crop.zoom}|${state.crop.panX}|${state.crop.panY}|${state.crop.rotate}`;
     if (state.photoSource && photoKey !== photoCacheKey) {
-      state.photo = processFace(state.photoSource, state.faceFilter, ink);
+      state.photo = processFace(state.photoSource, state.faceFilter, ink, state.crop);
       photoCacheKey = photoKey;
     }
     const next = {
@@ -161,6 +170,12 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
       faceFilter: state.faceFilter,
       mascot: state.mascot,
       photo: state.photo,
+      nameFont: state.nameFont,
+      faceFont: state.faceFont,
+      nameArc: state.nameArc,
+      faceArc: state.faceArc,
+      textFinish: state.textFinish,
+      layerOrder: state.layerOrder.slice(),
       stamps: state.stamps,
       graffiti: graffitiOn.checked && graffitiText().length > 0,
       graffitiStyle: state.graffitiStyle,
@@ -181,6 +196,7 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
     const next = options();
     renderBill(canvas, logo, next);
     idEl.textContent = next.billId;
+    paintCrop();
   }
 
   function setChip(row, value) {
@@ -219,7 +235,8 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
     }).join("");
     document.getElementById("stampChoices").innerHTML = STAMP_CHOICES.map((stamp) => {
       const locked = stamp.rare && !unlocks.has(`stamp:${stamp.id}`);
-      return `<button type="button" data-stamp="${stamp.label}" ${locked ? "aria-disabled=\"true\"" : ""}>${locked ? "Locked · " : ""}${stamp.label}</button>`;
+      const pack = stamp.pack ? `${stamp.pack} · ` : "";
+      return `<button type="button" data-stamp="${stamp.label}" ${locked ? "aria-disabled=\"true\"" : ""}>${locked ? "Locked · " : ""}${pack}${stamp.label}</button>`;
     }).join("");
   }
 
@@ -235,14 +252,110 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
     (value) => `<button type="button" data-denom="${value}" class="${value === "100" ? "on" : ""}">${value === "1000000" ? "1,000,000" : value}</button>`,
   ).join("");
 
-  form.querySelectorAll("[data-tab]").forEach((tab) => {
-    tab.addEventListener("click", () => {
-      form.querySelectorAll("[data-tab]").forEach((el) => el.classList.toggle("on", el === tab));
-      form.querySelectorAll("[data-panel]").forEach((panel) => {
-        panel.hidden = panel.dataset.panel !== tab.dataset.tab;
-      });
+  const STEPS = ["Pick a style", "Names and text", "Face and photo", "Ink and paper", "Border and patterns", "Stamps and stickers", "Graffiti and effects", "Review and download"];
+  const OPTIONAL = new Set([2, 3, 4, 5, 6, 7]);
+  let step = 1;
+  function paintWizard(scrollStep = false) {
+    form.querySelectorAll("[data-step]").forEach((panel) => {
+      panel.hidden = Number(panel.dataset.step) !== step;
     });
+    document.getElementById("wizardStepLabel").textContent = `Step ${step} of 8`;
+    document.getElementById("wizardTitle").textContent = STEPS[step - 1];
+    document.getElementById("wizardBar").style.width = `${(step / 8) * 100}%`;
+    document.getElementById("wizardBack").disabled = step === 1;
+    document.getElementById("wizardNext").textContent = step === 8 ? "Done" : "Next";
+    document.getElementById("wizardSkip").hidden = !OPTIONAL.has(step);
+    if (scrollStep && window.matchMedia("(max-width: 860px)").matches) {
+      form.querySelector(`[data-step="${step}"]`)?.scrollIntoView({ block: "start", behavior: "auto" });
+    }
+  }
+  document.getElementById("wizardBack").addEventListener("click", () => {
+    step = Math.max(1, step - 1);
+    paintWizard(true);
   });
+  document.getElementById("wizardNext").addEventListener("click", () => {
+    step = Math.min(8, step + 1);
+    paintWizard(true);
+  });
+  document.getElementById("wizardSkip").addEventListener("click", () => {
+    step = Math.min(8, step + 1);
+    paintWizard(true);
+  });
+  paintWizard();
+
+  const TEMPLATES = [
+    ["classic", "Classic note", { ink: "classic", paper: "crisp", border: "classic", faceMode: "text", nameFont: "cinzel" }],
+    ["night", "Night press", { ink: "night", paper: "foil", border: "deco", faceMode: "logo", nameFont: "retro" }],
+    ["gold", "Gold leaf", { ink: "gold", paper: "aged", border: "ornate", faceMode: "mascot", nameFont: "fraunces" }],
+    ["western", "Western", { ink: "camo", paper: "crumpled", border: "ticket", faceMode: "text", nameFont: "rye" }],
+    ["pixel", "Pixel press", { ink: "neon", paper: "glitch", border: "deco", faceMode: "mascot", nameFont: "pixel" }],
+  ];
+  document.getElementById("templateChips").innerHTML = TEMPLATES.map(([id, label]) => `<button type="button" data-template="${id}">${label}</button>`).join("");
+  document.getElementById("templateChips").addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const preset = TEMPLATES.find((item) => item[0] === button.dataset.template)?.[2];
+    if (!preset) return;
+    Object.assign(state, preset);
+    if (state.ink !== "custom") {
+      const ink = resolveInk({ ink: state.ink });
+      state.primary = ink.ink;
+      state.secondary = ink.paper[0];
+      state.accent = ink.accent;
+    }
+    syncPickers();
+    setChip(document.getElementById("inkChips"), state.ink);
+    setChip(document.getElementById("paperChips"), state.paper);
+    setChip(document.getElementById("borderChips"), state.border);
+    setChip(document.getElementById("faceModeChips"), state.faceMode);
+    document.getElementById("nameFont").value = state.nameFont;
+    photoCacheKey = "";
+    draw();
+  });
+
+  const fontOptions = BILL_FONTS.map(([id, , label]) => `<option value="${id}">${label}</option>`).join("");
+  document.getElementById("nameFont").innerHTML = fontOptions;
+  document.getElementById("faceFont").innerHTML = fontOptions;
+  document.getElementById("nameFont").value = state.nameFont;
+  document.getElementById("faceFont").value = state.faceFont;
+  document.getElementById("nameFont").addEventListener("change", (event) => {
+    state.nameFont = event.target.value;
+    draw();
+  });
+  document.getElementById("faceFont").addEventListener("change", (event) => {
+    state.faceFont = event.target.value;
+    draw();
+  });
+  document.getElementById("finishChips").innerHTML = [["flat", "Flat"], ["emboss", "Emboss"], ["foil", "Foil"]].map(([value, label]) => `<button type="button" data-value="${value}" class="${value === state.textFinish ? "on" : ""}">${label}</button>`).join("");
+  bindChips("finishChips", "textFinish");
+  document.getElementById("nameArc").addEventListener("change", (event) => {
+    state.nameArc = event.target.checked;
+    draw();
+  });
+  document.getElementById("faceArc").addEventListener("change", (event) => {
+    state.faceArc = event.target.checked;
+    draw();
+  });
+
+  const LAYER_LABELS = { graffiti: "Graffiti", signature: "Signature", stamps: "Stamps and stickers", watermark: "Watermark" };
+  function paintLayers() {
+    const list = document.getElementById("layerList");
+    list.innerHTML = state.layerOrder.map((layer, index) => `<li><span>${LAYER_LABELS[layer]}</span><button type="button" data-layer="${index}" data-dir="-1">Up</button><button type="button" data-layer="${index}" data-dir="1">Down</button></li>`).join("");
+  }
+  document.getElementById("layerList").addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const index = Number(button.dataset.layer);
+    const next = index + Number(button.dataset.dir);
+    if (next < 0 || next >= state.layerOrder.length) return;
+    const copy = state.layerOrder.slice();
+    [copy[index], copy[next]] = [copy[next], copy[index]];
+    state.layerOrder = copy;
+    paintLayers();
+    draw();
+  });
+  paintLayers();
+  Promise.all(BILL_FONTS.map(([, stack]) => document.fonts?.load?.(`700 48px ${stack}`))).then(() => draw()).catch(() => {});
 
   bindChips("inkChips", "ink", () => {
     if (state.ink !== "custom") {
@@ -311,32 +424,89 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
     draw();
   });
 
+  function paintCrop() {
+    const box = document.getElementById("photoCrop");
+    const cropCanvas = document.getElementById("photoCropCanvas");
+    if (!box || !cropCanvas) return;
+    box.hidden = !state.photoSource;
+    if (!state.photoSource) return;
+    const ink = resolveInk(state.ink === "custom" ? state : { ink: state.ink });
+    const face = processFace(state.photoSource, state.faceFilter, ink, state.crop);
+    const ctx = cropCanvas.getContext("2d");
+    ctx.clearRect(0, 0, 220, 220);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(110, 110, 104, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(face, 0, 0, 220, 220);
+    ctx.restore();
+    ctx.strokeStyle = "#ffe66d";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(110, 110, 104, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   document.getElementById("faceUpload").addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    if (file.type && !file.type.startsWith("image/")) {
       toast("That file is not a picture");
       return;
     }
-    const url = URL.createObjectURL(file);
     try {
-      const image = await new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = reject;
-        img.src = url;
-      });
+      const image = await decodeFacePhoto(file);
       state.photoSource = image;
+      state.crop = defaultCrop(image);
       state.faceMode = "photo";
       photoCacheKey = "";
       setChip(document.getElementById("faceModeChips"), "photo");
+      document.getElementById("photoZoom").value = String(state.crop.zoom);
+      paintCrop();
       draw();
       toast("Photo stays in this browser");
     } catch {
       toast("Could not read that picture");
-    } finally {
-      URL.revokeObjectURL(url);
     }
+  });
+
+  const cropCanvas = document.getElementById("photoCropCanvas");
+  let cropDrag = null;
+  cropCanvas?.addEventListener("pointerdown", (event) => {
+    if (!state.photoSource) return;
+    cropCanvas.setPointerCapture(event.pointerId);
+    cropDrag = { x: event.clientX, y: event.clientY, panX: state.crop.panX, panY: state.crop.panY };
+  });
+  cropCanvas?.addEventListener("pointermove", (event) => {
+    if (!cropDrag) return;
+    state.crop.panX = Math.max(-1, Math.min(1, cropDrag.panX + (event.clientX - cropDrag.x) / 110));
+    state.crop.panY = Math.max(-1, Math.min(1, cropDrag.panY + (event.clientY - cropDrag.y) / 110));
+    photoCacheKey = "";
+    paintCrop();
+    draw();
+  });
+  cropCanvas?.addEventListener("pointerup", () => {
+    cropDrag = null;
+  });
+  document.getElementById("photoZoom")?.addEventListener("input", (event) => {
+    state.crop.zoom = Number(event.target.value) || 1;
+    photoCacheKey = "";
+    paintCrop();
+    draw();
+  });
+  document.getElementById("photoRotate")?.addEventListener("click", () => {
+    state.crop.rotate = (state.crop.rotate + 90) % 360;
+    photoCacheKey = "";
+    paintCrop();
+    draw();
+  });
+  document.getElementById("photoReset")?.addEventListener("click", () => {
+    if (!state.photoSource) return;
+    state.crop = defaultCrop(state.photoSource);
+    document.getElementById("photoZoom").value = "1";
+    photoCacheKey = "";
+    paintCrop();
+    draw();
   });
 
   document.getElementById("stampChoices").addEventListener("click", (event) => {
@@ -486,6 +656,11 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
     state.faceMode = state.photoSource ? pick(FACE_MODES)[0] : pick(FACE_MODES.filter((item) => item[0] !== "photo"))[0];
     state.faceFilter = pick(FILTERS)[0];
     state.mascot = pick(MASCOTS)[0];
+    state.nameFont = pick(BILL_FONTS)[0];
+    state.faceFont = pick(BILL_FONTS)[0];
+    state.nameArc = Math.random() > 0.55;
+    state.faceArc = Math.random() > 0.7;
+    state.textFinish = pick(["flat", "emboss", "foil"]);
     state.serial = billSerial();
     state.graffitiStyle = pick(GRAFFITI.filter((item) => !item[2] || readUnlocks().has(`graffiti:${item[0]}`)))[0];
     state.graffitiSeed = Math.floor(Math.random() * 1_000_000_000);
@@ -523,8 +698,15 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
     document.getElementById("glitchFx").checked = state.effects.glitch;
     document.getElementById("halftoneFx").checked = state.effects.halftone;
     document.getElementById("watermarkFx").checked = state.effects.watermark;
+    document.getElementById("nameFont").value = state.nameFont;
+    document.getElementById("faceFont").value = state.faceFont;
+    document.getElementById("nameArc").checked = state.nameArc;
+    document.getElementById("faceArc").checked = state.faceArc;
+    setChip(document.getElementById("finishChips"), state.textFinish);
     photoCacheKey = "";
     draw();
+    step = 8;
+    paintWizard(true);
     toast("Fresh one-of-a-kind bill");
   });
 
@@ -582,6 +764,12 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
     document.getElementById("glitchFx").checked = state.effects.glitch;
     document.getElementById("halftoneFx").checked = state.effects.halftone;
     document.getElementById("watermarkFx").checked = state.effects.watermark;
+    document.getElementById("nameFont").value = state.nameFont;
+    document.getElementById("faceFont").value = state.faceFont;
+    document.getElementById("nameArc").checked = Boolean(state.nameArc);
+    document.getElementById("faceArc").checked = Boolean(state.faceArc);
+    setChip(document.getElementById("finishChips"), state.textFinish);
+    paintLayers();
     syncPickers();
     photoCacheKey = "";
     draw();
@@ -608,6 +796,12 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
       faceMode: state.faceMode === "photo" ? "logo" : state.faceMode,
       faceFilter: state.faceFilter,
       mascot: state.mascot,
+      nameFont: state.nameFont,
+      faceFont: state.faceFont,
+      nameArc: state.nameArc,
+      faceArc: state.faceArc,
+      textFinish: state.textFinish,
+      layerOrder: state.layerOrder.slice(),
       stamps: state.stamps.slice(0, 12),
       graffitiStyle: state.graffitiStyle,
       graffitiSeed: state.graffitiSeed,
@@ -636,6 +830,12 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
     state.faceMode = design.faceMode === "photo" ? "logo" : design.faceMode || "text";
     state.faceFilter = design.faceFilter || "none";
     state.mascot = design.mascot || "grin";
+    state.nameFont = design.nameFont || "fraunces";
+    state.faceFont = design.faceFont || "mono";
+    state.nameArc = Boolean(design.nameArc);
+    state.faceArc = Boolean(design.faceArc);
+    state.textFinish = design.textFinish || "flat";
+    state.layerOrder = Array.isArray(design.layerOrder) && design.layerOrder.length ? design.layerOrder.slice(0, 4) : state.layerOrder;
     state.stamps = Array.isArray(design.stamps) ? design.stamps.slice(0, 12) : [];
     state.graffitiStyle = design.graffitiStyle || "spray";
     state.graffitiSeed = Number(design.graffitiSeed) || state.graffitiSeed;

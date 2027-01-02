@@ -336,75 +336,55 @@
             <p class="eyebrow">Print your own MUNY</p>
             <h2>Put your name on a FunyMuny bill</h2>
             <p class="section-lede">
-              Type a name, then dress the note: ink, paper, seals, stamps, a face, and graffiti.
-              The default bill still says We the People. Photos stay in this browser.
+              Eight short steps, with the bill always in view. Photos stay in this browser.
               This is the toy version of Print the next MUNY, the planned community art contest.
             </p>
           </div>
           <div class="printer-layout">
             <form class="panel printer-form" id="billForm">
-              <label>
-                Name on the bill
-                <input id="billName" name="name" maxlength="28" value="WE THE PEOPLE" autocomplete="nickname" />
-              </label>
-              <label>
-                Face text
-                <input id="billFace" name="face" maxlength="42" value="IN FUN WE TRUST" />
-              </label>
-              <label>
-                Graffiti name
-                <input id="billGraffiti" name="graffiti" maxlength="22" value="" placeholder="Same as the name on the bill" autocomplete="off" />
-              </label>
-              <fieldset>
-                <legend>Denomination</legend>
-                <div class="chips" id="denomChips"></div>
+              <div class="wizard-top">
+                <p class="eyebrow" id="wizardStepLabel">Step 1 of 8</p>
+                <div class="wizard-bar" aria-hidden="true"><span id="wizardBar"></span></div>
+                <p class="fine" id="wizardTitle">Pick a style</p>
+              </div>
+              <div class="wizard-step" data-step="1">
+                <fieldset>
+                  <legend>Starter templates</legend>
+                  <div class="chips" id="templateChips"></div>
+                </fieldset>
+                <p class="fine">A template sets ink, paper, and the face. You can change every piece later.</p>
+              </div>
+              <div class="wizard-step" data-step="2" hidden>
                 <label>
-                  Custom MUNY value
-                  <input id="customDenom" inputmode="numeric" maxlength="12" placeholder="Any number the corner can hold" />
+                  Name on the bill
+                  <input id="billName" name="name" maxlength="28" value="WE THE PEOPLE" autocomplete="nickname" />
                 </label>
-              </fieldset>
-              <div class="bill-tabs" role="tablist" aria-label="Bill design">
-                <button type="button" class="on" data-tab="ink">Ink</button>
-                <button type="button" data-tab="paper">Paper</button>
-                <button type="button" data-tab="border">Border</button>
-                <button type="button" data-tab="face">Face</button>
-                <button type="button" data-tab="stamps">Stamps</button>
-                <button type="button" data-tab="graffiti">Graffiti</button>
-                <button type="button" data-tab="effects">Effects</button>
-              </div>
-              <div class="bill-panel" data-panel="ink">
+                <label>Name font <select id="nameFont"></select></label>
+                <label>
+                  Face text
+                  <input id="billFace" name="face" maxlength="42" value="IN FUN WE TRUST" />
+                </label>
+                <label>Face-text font <select id="faceFont"></select></label>
+                <label class="graffiti-toggle"><input id="nameArc" type="checkbox" /> Curve the name</label>
+                <label class="graffiti-toggle"><input id="faceArc" type="checkbox" /> Curve the face text</label>
                 <fieldset>
-                  <legend>Ink preset</legend>
-                  <div class="chips" id="inkChips"></div>
+                  <legend>Text finish</legend>
+                  <div class="chips" id="finishChips"></div>
                 </fieldset>
-                <div class="ink-pickers">
-                  <label>Primary ink <input id="primaryInk" type="color" value="#2a1848" /></label>
-                  <label>Paper tint <input id="secondaryInk" type="color" value="#f7efe4" /></label>
-                  <label>Accent ink <input id="accentInk" type="color" value="#ff4fd8" /></label>
-                </div>
-              </div>
-              <div class="bill-panel" data-panel="paper" hidden>
+                <label>
+                  Graffiti name
+                  <input id="billGraffiti" name="graffiti" maxlength="22" value="" placeholder="Same as the name on the bill" autocomplete="off" />
+                </label>
                 <fieldset>
-                  <legend>Paper</legend>
-                  <div class="chips" id="paperChips"></div>
+                  <legend>Denomination</legend>
+                  <div class="chips" id="denomChips"></div>
+                  <label>
+                    Custom MUNY value
+                    <input id="customDenom" inputmode="numeric" maxlength="12" placeholder="Any number the corner can hold" />
+                  </label>
                 </fieldset>
               </div>
-              <div class="bill-panel" data-panel="border" hidden>
-                <fieldset>
-                  <legend>Frame</legend>
-                  <div class="chips" id="borderChips"></div>
-                </fieldset>
-                <fieldset>
-                  <legend>Security pattern</legend>
-                  <div class="chips" id="guillocheChips"></div>
-                </fieldset>
-                <button class="btn btn-ghost" id="guillocheRemix" type="button">New pattern seed</button>
-                <fieldset>
-                  <legend>Logo seal</legend>
-                  <div class="chips" id="sealChips"></div>
-                </fieldset>
-              </div>
-              <div class="bill-panel" data-panel="face" hidden>
+              <div class="wizard-step" data-step="3" hidden>
                 <fieldset>
                   <legend>Face area</legend>
                   <div class="chips" id="faceModeChips"></div>
@@ -419,18 +399,61 @@
                 </fieldset>
                 <label>
                   Upload a photo
-                  <input id="faceUpload" type="file" accept="image/*" />
+                  <input id="faceUpload" type="file" accept="image/jpeg,image/png,image/webp,image/*" />
                 </label>
+                <div id="photoCrop" hidden>
+                  <canvas id="photoCropCanvas" width="220" height="220" aria-label="Drag to place the photo in the face frame"></canvas>
+                  <label>Zoom <input id="photoZoom" type="range" min="1" max="3" step="0.05" value="1" /></label>
+                  <div class="form-actions">
+                    <button class="btn btn-ghost" id="photoRotate" type="button">Rotate photo</button>
+                    <button class="btn btn-ghost" id="photoReset" type="button">Reset frame</button>
+                  </div>
+                  <p class="fine">Drag the circle to pan. The same frame is used on the bill, the download, and the share image.</p>
+                </div>
                 <p class="fine">The picture is processed in this browser. It is never uploaded.</p>
               </div>
-              <div class="bill-panel" data-panel="stamps" hidden>
+              <div class="wizard-step" data-step="4" hidden>
                 <fieldset>
-                  <legend>Add a stamp, then drag it on the bill</legend>
+                  <legend>Ink preset</legend>
+                  <div class="chips" id="inkChips"></div>
+                </fieldset>
+                <div class="ink-pickers">
+                  <label>Primary ink <input id="primaryInk" type="color" value="#2a1848" /></label>
+                  <label>Paper tint <input id="secondaryInk" type="color" value="#f7efe4" /></label>
+                  <label>Accent ink <input id="accentInk" type="color" value="#ff4fd8" /></label>
+                </div>
+                <fieldset>
+                  <legend>Paper</legend>
+                  <div class="chips" id="paperChips"></div>
+                </fieldset>
+              </div>
+              <div class="wizard-step" data-step="5" hidden>
+                <fieldset>
+                  <legend>Frame</legend>
+                  <div class="chips" id="borderChips"></div>
+                </fieldset>
+                <fieldset>
+                  <legend>Security pattern</legend>
+                  <div class="chips" id="guillocheChips"></div>
+                </fieldset>
+                <button class="btn btn-ghost" id="guillocheRemix" type="button">New pattern seed</button>
+                <fieldset>
+                  <legend>Logo seal</legend>
+                  <div class="chips" id="sealChips"></div>
+                </fieldset>
+              </div>
+              <div class="wizard-step" data-step="6" hidden>
+                <fieldset>
+                  <legend>Add a stamp or sticker, then drag it on the bill</legend>
                   <div class="chips" id="stampChoices"></div>
                 </fieldset>
                 <button class="btn btn-ghost" id="stampClear" type="button">Clear stamps</button>
+                <fieldset>
+                  <legend>Layer order, back to front</legend>
+                  <ol class="layer-list" id="layerList"></ol>
+                </fieldset>
               </div>
-              <div class="bill-panel" data-panel="graffiti" hidden>
+              <div class="wizard-step" data-step="7" hidden>
                 <div class="graffiti-box" id="graffitiBox">
                   <label class="graffiti-toggle">
                     <input id="graffitiOn" type="checkbox" />
@@ -444,8 +467,6 @@
                     <button class="btn btn-ghost" id="graffitiRemix" type="button">Remix the tags</button>
                   </div>
                 </div>
-              </div>
-              <div class="bill-panel" data-panel="effects" hidden>
                 <label class="graffiti-toggle"><input id="holoFx" type="checkbox" /> Holographic shimmer</label>
                 <label class="graffiti-toggle"><input id="glitchFx" type="checkbox" /> RGB-split glitch</label>
                 <label class="graffiti-toggle"><input id="halftoneFx" type="checkbox" /> Halftone wash</label>
@@ -464,18 +485,26 @@
                 <canvas id="signaturePad" width="280" height="90" aria-label="Draw your signature"></canvas>
                 <button class="btn btn-ghost" id="signatureClear" type="button">Clear signature</button>
               </div>
-              <p class="bill-id">Bill ID <strong id="billId">FM-000000</strong></p>
-              <div class="form-actions">
-                <button class="btn btn-ghost" id="randomBill" type="button">Randomize everything</button>
-                <button class="btn btn-buy" id="downloadBill" type="button">Download bill</button>
-                <button class="btn btn-ghost" id="postBillMaker" type="button">Post to the wall</button>
-                <a class="btn btn-ghost" id="shareBill" href="#" target="_blank" rel="noopener noreferrer">Share on X</a>
+              <div class="wizard-step" data-step="8" hidden>
+                <p>Review the bill, then download it, share it, or post the design to the wall. Photos stay off the public wall.</p>
+                <p class="bill-id">Bill ID <strong id="billId">FM-000000</strong></p>
+                <div class="form-actions">
+                  <button class="btn btn-buy" id="downloadBill" type="button">Download bill</button>
+                  <button class="btn btn-ghost" id="postBillMaker" type="button">Post to the wall</button>
+                  <a class="btn btn-ghost" id="shareBill" href="#" target="_blank" rel="noopener noreferrer">Share on X</a>
+                </div>
+                <p class="fine">Downloads a PNG of this exact note, stamps, signature, photo, and graffiti included. Sharing uses that same picture when the browser can send a file. NFT minting coming later.</p>
               </div>
-              <p class="fine">Downloads a PNG of this exact note, stamps, signature, photo, and graffiti included. Sharing uses that same picture when the browser can send a file. NFT minting coming later.</p>
+              <div class="form-actions wizard-nav">
+                <button class="btn btn-ghost" id="wizardBack" type="button">Back</button>
+                <button class="btn btn-ghost" id="wizardSkip" type="button">Skip</button>
+                <button class="btn btn-buy" id="wizardNext" type="button">Next</button>
+                <button class="btn btn-ghost" id="randomBill" type="button">Surprise me</button>
+              </div>
             </form>
             <div class="bill-stage">
               <canvas id="billCanvas" width="1400" height="640" aria-label="Preview of your FunyMuny bill"></canvas>
-              <p class="fine">Drag stamps on the bill to place them.</p>
+              <p class="fine">Drag stamps on the bill to place them. The preview matches the download.</p>
             </div>
           </div>
         </div>
@@ -538,6 +567,14 @@
             <div class="form-actions">
               <button class="btn btn-buy" id="postBill" type="button">Post the current bill</button>
               <button class="btn btn-ghost" id="unhideAll" type="button">Unhide all</button>
+            </div>
+            <div class="contest-panel" id="contestPanel">
+              <p class="eyebrow">Weekly bill contest</p>
+              <h3>This week’s wall</h3>
+              <p class="fine" id="contestClock">Contest clock loads with the wall.</p>
+              <p class="fine">Free to enter. No purchase. One vote per signed-in account. Aer has no cash value. Prizes are 1,000,000 Aer for first, 500,000 for second, and 200,000 for third. Reported bills under review cannot win.</p>
+              <div id="contestWinners"></div>
+              <div id="contestArchive"></div>
             </div>
             <div class="gallery-grid" id="galleryGrid"></div>
           </div>

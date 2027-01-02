@@ -337,10 +337,59 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
     return readJson(LOCAL_GALLERY, []);
   }
 
+  let contestCloseAt = 0;
+  let contestTimer = 0;
+
+  function formatCountdown(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    return `${days}d ${hours}h ${minutes}m ${seconds}s`;
+  }
+
+  function paintContest(contest, localOnly) {
+    const clock = document.getElementById("contestClock");
+    const winners = document.getElementById("contestWinners");
+    const archive = document.getElementById("contestArchive");
+    if (!clock || !winners || !archive) return;
+    if (localOnly || !contest?.configured) {
+      clock.textContent = "The weekly contest clock starts when the wall keys are set.";
+      winners.innerHTML = "";
+      archive.innerHTML = "";
+      return;
+    }
+    contestCloseAt = Number(contest.closesAt) || 0;
+    const tick = () => {
+      clock.textContent = contest.enabled === false
+        ? "Contest payouts are paused. Votes still show on the wall."
+        : `Voting closes in ${formatCountdown(contestCloseAt - Date.now())}. Close is Sunday 8:00 PM New York time.`;
+    };
+    tick();
+    if (!contestTimer) contestTimer = window.setInterval(tick, 1000);
+    const card = (item, place) => `
+      <article class="contest-card">
+        <img src="${item.thumb}" alt="Winning bill by ${escapeHtml(item.nickname)}" />
+        <p><strong>${place ? `${place}. ` : ""}${escapeHtml(item.nickname)}</strong><br />${item.net || 0} net votes · ${(item.prize || 0).toLocaleString()} Aer</p>
+      </article>`;
+    winners.innerHTML = `<h3>This week’s winners</h3>${
+      contest.winners?.length
+        ? `<p class="fine">Week ${escapeHtml(contest.winnersWeek || "")}</p>${contest.winners.map((item) => card(item, item.place)).join("")}`
+        : "<p class=\"fine\">Winners appear here after Sunday’s close.</p>"
+    }`;
+    const past = (contest.archive || []).filter((week) => week.winners?.length);
+    archive.innerHTML = `<h3>Winners archive</h3>${
+      past.length
+        ? past.map((week) => `<div><p class="fine">Week ${escapeHtml(week.weekId)}</p>${week.winners.map((item) => card(item, item.place)).join("")}</div>`).join("")
+        : "<p class=\"fine\">Past winners will land here.</p>"
+    }`;
+  }
+
   function paintGallery(bills, localOnly) {
     document.getElementById("galleryNote").textContent = localOnly
       ? "This wall lives in this browser until the gallery keys are set in Vercel. Hide for me and Report turn on with the public wall."
-      : "Public wall. Hide for me removes a bill only from your wall. Report sends it for review and leaves it up.";
+      : "Public wall. Signed-in accounts can vote once per bill. Hide for me removes a bill only from your wall. Report sends it for review and leaves it up.";
     const grid = document.getElementById("galleryGrid");
     if (!bills.length) {
       grid.innerHTML = "<p class=\"fine\">No bills on the wall yet. Print one and post it.</p>";
@@ -349,9 +398,10 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
     grid.innerHTML = bills.map((item) => `
       <article class="gallery-card" data-id="${escapeHtml(item.id)}">
         <img src="${item.thumb}" alt="Bill by ${escapeHtml(item.nickname)}" />
-        <p><strong>${escapeHtml(item.nickname)}</strong> · ${item.likes || 0} likes</p>
-        <div class="form-actions">
-          <button class="btn btn-small" type="button" data-like>Like</button>
+        <p><strong>${escapeHtml(item.nickname)}</strong> · ${item.net ?? item.likes ?? 0} net · ${item.up || 0} up / ${item.down || 0} down${item.underReview ? " · under review" : ""}</p>
+        <div class="form-actions vote-row">
+          <button class="btn btn-small${item.mine === "up" ? " on" : ""}" type="button" data-up>Upvote</button>
+          <button class="btn btn-small btn-ghost${item.mine === "down" ? " on" : ""}" type="button" data-down>Downvote</button>
           <button class="btn btn-small btn-ghost" type="button" data-remix>Remix</button>
           <button class="btn btn-small btn-ghost" type="button" data-hide>Hide for me</button>
           <button class="btn btn-small btn-ghost" type="button" data-report>Report</button>
@@ -365,7 +415,8 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
         document.getElementById("print").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
         toast("Loaded that bill into the maker. Photos stay behind.");
       });
-      card.querySelector("[data-like]").addEventListener("click", () => likeBill(item, localOnly));
+      card.querySelector("[data-up]").addEventListener("click", () => voteBill(item, "up", localOnly));
+      card.querySelector("[data-down]").addEventListener("click", () => voteBill(item, "down", localOnly));
       card.querySelector("[data-report]").addEventListener("click", () => reportBill(item, localOnly));
       card.querySelector("[data-hide]").addEventListener("click", () => hideBill(item, localOnly));
     });
@@ -376,23 +427,23 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
       const data = await api("/api/gallery");
       configured = Boolean(data.configured);
       paintGallery(data.configured ? data.bills || [] : localGallery(), !data.configured);
+      paintContest(data.contest, !data.configured);
     } catch {
       paintGallery(localGallery(), true);
+      paintContest(null, true);
     }
   }
 
-  async function likeBill(item, localOnly) {
+  async function voteBill(item, dir, localOnly) {
     if (localOnly) {
-      const bills = localGallery().map((billItem) => billItem.id === item.id ? { ...billItem, likes: (billItem.likes || 0) + 1 } : billItem);
-      writeJson(LOCAL_GALLERY, bills);
-      paintGallery(bills, true);
+      toast("The weekly contest needs the public wall.");
       return;
     }
     try {
       await api("/api/gallery", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "like", id: item.id, clientId: clientId() }),
+        body: JSON.stringify({ action: "vote", id: item.id, dir }),
       });
       refreshGallery();
     } catch (error) {

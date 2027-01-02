@@ -39,6 +39,16 @@ export const STAMP_CHOICES = [
   { id: "brrr", label: "BRRR", rare: true },
   { id: "streak", label: "ON A STREAK", rare: true },
   { id: "fresh", label: "FRESH INK", rare: true },
+  { id: "cash", label: "FUNNY MONEY", pack: "press" },
+  { id: "nightshift", label: "NIGHT SHIFT", pack: "press" },
+  { id: "hot", label: "HOT OFF PRESS", pack: "press" },
+  { id: "smile", label: "SMILE", pack: "party" },
+  { id: "party", label: "PARTY NOTE", pack: "party" },
+  { id: "confetti", label: "CONFETTI", pack: "party" },
+  { id: "star", label: "GOLD STAR", pack: "party" },
+  { id: "void", label: "VOID JOKE", pack: "office" },
+  { id: "copy", label: "COPY", pack: "office" },
+  { id: "paid", label: "PAID IN FUN", pack: "office" },
 ];
 
 function mulberry32(seed) {
@@ -60,6 +70,65 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, radius);
   ctx.arcTo(x, y, x + w, y, radius);
   ctx.closePath();
+}
+
+export const BILL_FONTS = [
+  ["fraunces", "Fraunces, serif", "Banknote serif"],
+  ["cinzel", "Cinzel, serif", "Engraved"],
+  ["rye", "Rye, serif", "Western"],
+  ["spray", "'Rubik Spray Paint', sans-serif", "Graffiti"],
+  ["pixel", "'Press Start 2P', monospace", "Pixel"],
+  ["bangers", "Bangers, sans-serif", "Comic"],
+  ["gothic", "UnifrakturMaguntia, serif", "Gothic"],
+  ["retro", "Righteous, sans-serif", "Retro"],
+  ["mono", "'IBM Plex Mono', monospace", "Mono"],
+  ["grotesk", "'Bricolage Grotesque', sans-serif", "Grotesk"],
+];
+
+export function billFontStack(id) {
+  return (BILL_FONTS.find((item) => item[0] === id) || BILL_FONTS[0])[1];
+}
+
+function drawBillText(ctx, text, x, y, font, size, finish, ink, arc) {
+  ctx.save();
+  ctx.font = `700 ${size}px ${font}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const paint = (dx, dy, color) => {
+    ctx.fillStyle = color;
+    if (!arc) {
+      ctx.fillText(text, x + dx, y + dy);
+      return;
+    }
+    const chars = [...text];
+    const widths = chars.map((ch) => ctx.measureText(ch).width);
+    const total = widths.reduce((sum, width) => sum + width, 0);
+    const radius = Math.max(820, total * 2.35);
+    let angle = -total / radius / 2;
+    ctx.save();
+    ctx.translate(x + dx, y + dy + radius);
+    chars.forEach((ch, index) => {
+      const step = widths[index] / radius;
+      angle += step / 2;
+      ctx.save();
+      ctx.rotate(angle);
+      ctx.fillText(ch, 0, -radius);
+      ctx.restore();
+      angle += step / 2;
+    });
+    ctx.restore();
+  };
+  if (finish === "emboss") {
+    paint(1.5, 1.5, "rgba(0,0,0,0.35)");
+    paint(-1, -1, "rgba(255,255,255,0.55)");
+    paint(0, 0, ink.ink);
+  } else if (finish === "foil") {
+    paint(0, 0, ink.accent);
+    paint(-0.6, -0.6, "rgba(255,255,255,0.45)");
+  } else {
+    paint(0, 0, ink.ink);
+  }
+  ctx.restore();
 }
 
 function fitText(ctx, text, maxWidth, startSize, font) {
@@ -372,11 +441,19 @@ function drawMascot(ctx, kind, ink) {
   ctx.restore();
 }
 
-function coverDraw(ctx, image, size) {
-  const scale = Math.max(size / image.width, size / image.height);
+function coverDraw(ctx, image, size, crop = {}) {
+  const zoom = Math.max(1, Math.min(4, Number(crop.zoom) || 1));
+  const rotate = ((Number(crop.rotate) || 0) * Math.PI) / 180;
+  const panX = Math.max(-1, Math.min(1, Number(crop.panX) || 0));
+  const panY = Math.max(-1, Math.min(1, Number(crop.panY) || 0));
+  const scale = Math.max(size / image.width, size / image.height) * zoom;
   const w = image.width * scale;
   const h = image.height * scale;
-  ctx.drawImage(image, (size - w) / 2, (size - h) / 2, w, h);
+  ctx.save();
+  ctx.translate(size / 2 + panX * size * 0.5, size / 2 + panY * size * 0.5);
+  ctx.rotate(rotate);
+  ctx.drawImage(image, -w / 2, -h / 2, w, h);
+  ctx.restore();
 }
 
 function hexToRgb(hex) {
@@ -385,25 +462,46 @@ function hexToRgb(hex) {
   return [parseInt(full.slice(0, 2), 16), parseInt(full.slice(2, 4), 16), parseInt(full.slice(4, 6), 16)];
 }
 
-export function processFace(image, filter, ink) {
-  const size = 220;
+function luminance(rgb) {
+  return rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11;
+}
+
+function duotonePair(ink) {
+  let shadow = hexToRgb(ink.ink);
+  let highlight = hexToRgb(ink.accent);
+  if (Math.abs(luminance(shadow) - luminance(highlight)) < 72) {
+    highlight = hexToRgb(ink.paper?.[1] || ink.paper?.[0] || "#f7f3ea");
+  }
+  if (luminance(shadow) > luminance(highlight)) {
+    const swap = shadow;
+    shadow = highlight;
+    highlight = swap;
+  }
+  if (luminance(shadow) > 88) shadow = shadow.map((channel) => Math.round(channel * 0.32));
+  if (luminance(highlight) < 168) highlight = highlight.map((channel) => Math.min(255, Math.round(channel + (255 - channel) * 0.45)));
+  return [shadow, highlight];
+}
+
+export function processFace(image, filter, ink, crop) {
+  const size = 440;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
-  coverDraw(ctx, image, size);
+  ctx.fillStyle = ink.paper?.[0] || "#f4efe6";
+  ctx.fillRect(0, 0, size, size);
+  coverDraw(ctx, image, size, crop);
   const frame = ctx.getImageData(0, 0, size, size);
   const data = frame.data;
   const primary = ink.ink;
-  const dark = hexToRgb(ink.ink);
-  const light = hexToRgb(ink.accent);
+  const [dark, light] = duotonePair(ink);
   for (let i = 0; i < data.length; i += 4) {
     const gray = data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11;
     if (filter === "engrave") {
-      const tone = gray > 180 ? 248 : gray > 120 ? 176 : gray > 70 ? 92 : 28;
+      const tone = gray > 210 ? 232 : gray > 160 ? 168 : gray > 100 ? 104 : gray > 50 ? 56 : 24;
       data[i] = data[i + 1] = data[i + 2] = tone;
     } else if (filter === "duotone") {
-      const t = gray / 255;
+      const t = Math.min(1, Math.max(0, (gray - 18) / 210));
       data[i] = dark[0] + (light[0] - dark[0]) * t;
       data[i + 1] = dark[1] + (light[1] - dark[1]) * t;
       data[i + 2] = dark[2] + (light[2] - dark[2]) * t;
@@ -422,12 +520,13 @@ export function processFace(image, filter, ink) {
     sctx.imageSmoothingEnabled = false;
     sctx.drawImage(canvas, 0, 0, 28, 28);
     ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = ink.paper?.[0] || "#f4efe6";
+    ctx.fillRect(0, 0, size, size);
     ctx.drawImage(small, 0, 0, size, size);
   }
   if (filter === "halftone") {
     const src = ctx.getImageData(0, 0, size, size);
-    ctx.fillStyle = "#f4efe6";
+    ctx.fillStyle = ink.paper?.[0] || "#f4efe6";
     ctx.fillRect(0, 0, size, size);
     ctx.fillStyle = primary;
     for (let y = 0; y < size; y += 6) {
@@ -590,18 +689,18 @@ export function renderBill(canvas, logo, options) {
   ctx.fillText("SATIRICAL MEME NOTE  ·  NOT LEGAL TENDER", BILL_W / 2, 142);
 
   const portrait = (options.faceMode === "photo" && options.photo) || options.faceMode === "mascot" || options.faceMode === "logo";
+  const nameFont = billFontStack(options.nameFont);
+  const faceFont = billFontStack(options.faceFont || "mono");
+  const finish = options.textFinish || "flat";
   ctx.fillStyle = ink.ink;
-  const nameSize = fitText(ctx, name.toUpperCase(), portrait ? 620 : 760, portrait ? 48 : 64, "700 {size}px Fraunces, serif");
-  ctx.font = `700 ${nameSize}px Fraunces, serif`;
-  ctx.fillText(name.toUpperCase(), BILL_W / 2, portrait ? 430 : 300);
+  const nameSize = fitText(ctx, name.toUpperCase(), portrait ? 620 : 760, portrait ? 48 : 64, `700 {size}px ${nameFont}`);
+  drawBillText(ctx, name.toUpperCase(), BILL_W / 2, portrait ? 430 : 300, nameFont, nameSize, finish, ink, Boolean(options.nameArc));
 
   if (!portrait) {
-    const faceSize = fitText(ctx, face.toUpperCase(), 760, 32, "600 {size}px 'IBM Plex Mono', monospace");
-    ctx.font = `600 ${faceSize}px 'IBM Plex Mono', monospace`;
-    ctx.fillText(face.toUpperCase(), BILL_W / 2, 352);
+    const faceSize = fitText(ctx, face.toUpperCase(), 760, 32, `600 {size}px ${faceFont}`);
+    drawBillText(ctx, face.toUpperCase(), BILL_W / 2, 352, faceFont, faceSize, finish, ink, Boolean(options.faceArc));
   } else {
-    ctx.font = "600 20px 'IBM Plex Mono', monospace";
-    ctx.fillText(face.toUpperCase(), BILL_W / 2, 462);
+    drawBillText(ctx, face.toUpperCase(), BILL_W / 2, 462, faceFont, 20, finish, ink, Boolean(options.faceArc));
   }
 
   ctx.font = "800 72px 'Bricolage Grotesque', sans-serif";
@@ -631,33 +730,36 @@ export function renderBill(canvas, logo, options) {
   ctx.font = "700 20px 'Bricolage Grotesque', sans-serif";
   ctx.fillText(options.billId || billId(options), BILL_W / 2, 568);
 
-  if (options.graffiti) {
-    drawGraffiti(ctx, {
-      name: graffitiName,
-      style: options.graffitiStyle,
-      seed: options.graffitiSeed,
-    });
-    ctx.fillStyle = ink.ink;
-    ctx.textAlign = "center";
-    ctx.font = "600 20px 'IBM Plex Mono', monospace";
-    ctx.fillText(serial, BILL_W / 2, serialY);
-    ctx.font = "700 20px 'Bricolage Grotesque', sans-serif";
-    ctx.fillText(options.billId || billId(options), BILL_W / 2, 568);
-  }
-
-  drawSignature(ctx, options.signature, ink);
-  drawStamps(ctx, options.stamps, ink);
-
-  if (effects.watermark) {
-    ctx.save();
-    ctx.globalAlpha = 0.12;
-    ctx.fillStyle = ink.ink;
-    ctx.font = "800 92px 'Bricolage Grotesque', sans-serif";
-    ctx.translate(BILL_W / 2, BILL_H / 2);
-    ctx.rotate(-0.3);
-    ctx.fillText(options.watermark || "FUNYMUNY", 0, 0);
-    ctx.restore();
-  }
+  const layers = Array.isArray(options.layerOrder) && options.layerOrder.length
+    ? options.layerOrder
+    : ["graffiti", "signature", "stamps", "watermark"];
+  layers.forEach((layer) => {
+    if (layer === "graffiti" && options.graffiti) {
+      drawGraffiti(ctx, {
+        name: graffitiName,
+        style: options.graffitiStyle,
+        seed: options.graffitiSeed,
+      });
+      ctx.fillStyle = ink.ink;
+      ctx.textAlign = "center";
+      ctx.font = "600 20px 'IBM Plex Mono', monospace";
+      ctx.fillText(serial, BILL_W / 2, serialY);
+      ctx.font = "700 20px 'Bricolage Grotesque', sans-serif";
+      ctx.fillText(options.billId || billId(options), BILL_W / 2, 568);
+    }
+    if (layer === "signature") drawSignature(ctx, options.signature, ink);
+    if (layer === "stamps") drawStamps(ctx, options.stamps, ink);
+    if (layer === "watermark" && effects.watermark) {
+      ctx.save();
+      ctx.globalAlpha = 0.12;
+      ctx.fillStyle = ink.ink;
+      ctx.font = "800 92px 'Bricolage Grotesque', sans-serif";
+      ctx.translate(BILL_W / 2, BILL_H / 2);
+      ctx.rotate(-0.3);
+      ctx.fillText(options.watermark || "FUNYMUNY", 0, 0);
+      ctx.restore();
+    }
+  });
 
   if (effects.holo) {
     const shimmer = ctx.createLinearGradient(0, 0, BILL_W, BILL_H);

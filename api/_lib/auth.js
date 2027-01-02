@@ -111,7 +111,7 @@ export function authStatus() {
   };
 }
 
-async function loadAccount(id) {
+export async function loadAccount(id) {
   return readStore(`fm:acct:${id}`);
 }
 
@@ -148,7 +148,7 @@ export async function ensurePlayer(req, res) {
   if (accountId) {
     const account = await loadAccount(accountId);
     if (account) {
-      return { id: account.id, kind: "account", email: account.email || "", name: account.name || "" };
+      return { id: account.id, kind: "account", email: account.email || "", name: account.name || "", createdAt: account.createdAt || 0 };
     }
   }
   let guestId = unpack(cookies[GUEST_COOKIE]);

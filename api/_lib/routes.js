@@ -15,6 +15,7 @@ import {
 } from "./aer.js";
 import { handleAuth } from "./auth.js";
 import { faucetStatus, listPayouts, publicPayout, readPayout, redeem, reviewPayout } from "./faucet.js";
+import { closeDueWeeks, closeWeek, contestKilled, contestWindow, listAudit, overrideWinners, publicContest, setContestKill } from "./contest.js";
 import { listReports, reviewReport } from "./gallery.js";
 import { clientIp, readJson, send } from "./guard.js";
 import { redisConfigured } from "./redis.js";
@@ -146,6 +147,9 @@ export async function handleAdmin(req, res) {
         faucet: faucetStatus(),
         payouts: await listPayouts(),
         reports: await listReports(),
+        contest: await publicContest(),
+        contestKilled: await contestKilled(),
+        contestAudit: await listAudit(),
         ip: clientIp(req),
       });
       return;
@@ -153,6 +157,15 @@ export async function handleAdmin(req, res) {
     const body = await readJson(req);
     if (body.kind === "report") {
       send(res, 200, { report: await reviewReport(body.id, body.action) });
+      return;
+    }
+    if (body.kind === "contest") {
+      if (body.action === "kill") send(res, 200, await setContestKill(true));
+      else if (body.action === "unkill") send(res, 200, await setContestKill(false));
+      else if (body.action === "close") send(res, 200, await closeWeek(body.weekId || contestWindow(new Date(contestWindow().startsAt - 1000)).weekId, { source: "admin", force: true }));
+      else if (body.action === "close-due") send(res, 200, await closeDueWeeks({ source: "admin" }));
+      else if (body.action === "override") send(res, 200, { result: await overrideWinners(body.weekId, body.billIds || []) });
+      else send(res, 400, { error: "Unknown contest action." });
       return;
     }
     send(res, 200, { payout: await reviewPayout(body.id, body.action) });

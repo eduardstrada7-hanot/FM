@@ -93,8 +93,8 @@ export const ROADMAP = [
     status: "done",
     when: "Shipped",
     title: "Bill gallery",
-    summary: "A public wall of bill designs, with likes, hides, and reports.",
-    detail: "Hide for me removes a bill only from your wall. Report flags it for review and does not auto-remove it.",
+    summary: "A public wall of bill designs, with weekly votes, hides, and reports.",
+    detail: "Signed-in accounts vote once per bill. Hide for me removes a bill only from your wall. Report flags it for review and does not auto-remove it. Sunday’s close ranks the week.",
   },
   {
     id: "leaderboard",

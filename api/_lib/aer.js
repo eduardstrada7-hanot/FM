@@ -550,6 +550,17 @@ export async function finishStackRound(req, res, body) {
   return { ...result, gained, balance: session.balance };
 }
 
+export async function creditPrize(accountId, amount, reason) {
+  if (!aerReady() || !/^a[a-z0-9]{16,48}$/i.test(String(accountId || ""))) return 0;
+  let session = await loadSession(accountId);
+  if (session?.mergedInto) session = await loadSession(session.mergedInto);
+  if (!session) {
+    session = blankSession(accountId, "contest");
+    await saveSession(session);
+  }
+  return credit(session, amount, reason, session.ip || "contest", true);
+}
+
 export async function creditGalleryPost(sessionId, ip) {
   if (!aerReady() || !sessionId) return 0;
   const session = await loadSession(sessionId);

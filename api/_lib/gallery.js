@@ -1,11 +1,13 @@
 import { creditGalleryPost, playerSession } from "./aer.js";
 import { ensurePlayer, loadProfile, saveProfile } from "./auth.js";
+import { castVote, contestWindow, myVote, publicContest, rememberEntry } from "./contest.js";
 import { cleanNickname, cleanText, clientIp, hasProfanity, readJson, send } from "./guard.js";
 import { rateLimit, readJson as readStore, redis, redisConfigured, writeJson } from "./redis.js";
 
 const SETTINGS_KEYS = [
   "name", "face", "graffitiName", "graffitiOn", "denom", "ink", "primary", "secondary", "accent",
   "paper", "border", "guilloche", "guillocheSeed", "serial", "seal", "faceMode", "faceFilter",
+  "nameFont", "faceFont", "nameArc", "faceArc", "textFinish", "layerOrder",
   "mascot", "stamps", "graffitiStyle", "graffitiSeed", "effects", "watermark", "signature",
 ];
 
@@ -22,6 +24,17 @@ function cleanSettings(raw) {
   settings.serial = cleanText(settings.serial, 16) || "FM000000";
   if (settings.faceMode === "photo") settings.faceMode = "logo";
   if (hasProfanity(`${settings.name} ${settings.face} ${settings.graffitiName} ${settings.watermark}`)) return null;
+  const fonts = new Set(["fraunces", "cinzel", "rye", "spray", "pixel", "bangers", "gothic", "retro", "mono", "grotesk"]);
+  settings.nameFont = fonts.has(settings.nameFont) ? settings.nameFont : "fraunces";
+  settings.faceFont = fonts.has(settings.faceFont) ? settings.faceFont : "mono";
+  settings.nameArc = Boolean(settings.nameArc);
+  settings.faceArc = Boolean(settings.faceArc);
+  settings.textFinish = ["flat", "emboss", "foil"].includes(settings.textFinish) ? settings.textFinish : "flat";
+  const layers = ["graffiti", "signature", "stamps", "watermark"];
+  settings.layerOrder = Array.isArray(settings.layerOrder)
+    ? [...new Set(settings.layerOrder.filter((layer) => layers.includes(layer)))]
+    : layers;
+  for (const layer of layers) if (!settings.layerOrder.includes(layer)) settings.layerOrder.push(layer);
   if (!Array.isArray(settings.stamps)) settings.stamps = [];
   settings.stamps = settings.stamps.slice(0, 12).map((stamp) => ({
     label: cleanText(stamp?.label, 18),
@@ -48,7 +61,7 @@ function cleanThumb(thumb) {
   return value;
 }
 
-async function readGallery(hidden) {
+async function readGallery(hidden, playerId = "") {
   const ids = (await redis(["LRANGE", "fm:gallery", "0", "23"])) || [];
   const skip = new Set(hidden || []);
   const bills = [];
@@ -59,10 +72,18 @@ async function readGallery(hidden) {
     try {
       const bill = JSON.parse(raw);
       if (bill.removed) continue;
+      const up = bill.up || 0;
+      const down = bill.down || 0;
       bills.push({
         id: bill.id,
         nickname: bill.nickname,
-        likes: bill.likes || 0,
+        likes: up - down,
+        up,
+        down,
+        net: up - down,
+        mine: await myVote(bill.id, playerId),
+        own: Boolean(playerId && bill.ownerId === playerId),
+        underReview: Boolean(bill.underReview),
         thumb: bill.thumb,
         settings: bill.settings,
         at: bill.at,
@@ -101,6 +122,13 @@ export async function reviewReport(id, action) {
     report.status = "removed";
   } else {
     report.status = "dismissed";
+    const raw = await redis(["GET", `fm:bill:${report.billId}`]);
+    if (raw) {
+      const bill = JSON.parse(raw);
+      const open = (await listReports()).some((row) => row.billId === bill.id && row.status === "open" && row.id !== report.id);
+      bill.underReview = open;
+      await redis(["SET", `fm:bill:${bill.id}`, JSON.stringify(bill)]);
+    }
   }
   await writeJson(`fm:report:${id}`, report, 60 * 60 * 24 * 90);
   return report;
@@ -120,13 +148,24 @@ export async function handleGallery(req, res) {
     const url = new URL(req.url || "/", "http://localhost");
     if (req.method === "GET") {
       let hidden = [];
+      let playerId = "";
+      let accountId = "";
       try {
         const player = await ensurePlayer(req, res);
-        if (player) hidden = (await loadProfile(player.id)).hidden || [];
+        if (player) {
+          playerId = player.id;
+          if (player.kind === "account") accountId = player.id;
+          hidden = (await loadProfile(player.id)).hidden || [];
+        }
       } catch {
         hidden = [];
       }
-      send(res, 200, { configured: true, bills: await readGallery(hidden), hiddenCount: hidden.length });
+      send(res, 200, {
+        configured: true,
+        bills: await readGallery(hidden, accountId),
+        hiddenCount: hidden.length,
+        contest: await publicContest(accountId),
+      });
       return;
     }
     if (req.method !== "POST") {
@@ -155,7 +194,13 @@ export async function handleGallery(req, res) {
         profile.hidden = [...new Set([...(profile.hidden || []), id])].slice(0, 200);
       }
       await saveProfile(player.id, profile);
-      send(res, 200, { configured: true, bills: await readGallery(profile.hidden), hiddenCount: profile.hidden.length });
+      send(res, 200, { configured: true, bills: await readGallery(profile.hidden, player.kind === "account" ? player.id : ""), hiddenCount: profile.hidden.length, contest: await publicContest(player.id) });
+      return;
+    }
+
+    if (action === "vote") {
+      const result = await castVote(req, res, body);
+      send(res, 200, { configured: true, ...result });
       return;
     }
 
@@ -184,6 +229,7 @@ export async function handleGallery(req, res) {
         if (action === "like") bill.likes = (bill.likes || 0) + 1;
         else {
           bill.reports = (bill.reports || 0) + 1;
+          bill.underReview = true;
           const reportId = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
           await writeJson(`fm:report:${reportId}`, {
             id: reportId,
@@ -220,21 +266,51 @@ export async function handleGallery(req, res) {
       return;
     }
     const id = `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-    const bill = { id, nickname, settings, thumb, likes: 0, reports: 0, at: Date.now() };
+    let playerId = "";
+    let ownerKind = "guest";
+    try {
+      const { player } = await playerSession(req, res);
+      playerId = player.id;
+      ownerKind = player.kind;
+    } catch {
+      try {
+        const player = await ensurePlayer(req, res);
+        if (player) {
+          playerId = player.id;
+          ownerKind = player.kind;
+        }
+      } catch {
+        playerId = "";
+      }
+    }
+    const week = contestWindow();
+    const bill = {
+      id,
+      nickname,
+      settings,
+      thumb,
+      likes: 0,
+      up: 0,
+      down: 0,
+      reports: 0,
+      underReview: false,
+      ownerId: playerId,
+      ownerKind,
+      weekId: week.weekId,
+      at: Date.now(),
+    };
     await redis(["SET", `fm:bill:${id}`, JSON.stringify(bill)]);
     await redis(["EXPIRE", `fm:bill:${id}`, String(60 * 60 * 24 * 45)]);
     await redis(["LPUSH", "fm:gallery", id]);
     await redis(["LTRIM", "fm:gallery", "0", "39"]);
-    let playerId = "";
-    try {
-      const { player } = await playerSession(req, res);
-      playerId = player.id;
-    } catch {
-      playerId = "";
-    }
+    await rememberEntry(bill);
     const aer = await creditGalleryPost(playerId, ip);
-    send(res, 200, { configured: true, aer, bill: { id, nickname, likes: 0, thumb, settings, at: bill.at } });
+    send(res, 200, { configured: true, aer, bill: { id, nickname, likes: 0, up: 0, down: 0, thumb, settings, at: bill.at } });
   } catch (error) {
+    if (error?.status) {
+      send(res, error.status, { error: error.message });
+      return;
+    }
     const tooLarge = error?.message === "too-large";
     send(res, tooLarge ? 413 : 503, { error: tooLarge ? "That bill file is too big for the wall." : "The gallery printer jammed." });
   }

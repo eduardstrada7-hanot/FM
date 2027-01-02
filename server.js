@@ -6,6 +6,7 @@ import { handleMintApi } from "./server/mint.js";
 import { handleGallery } from "./api/_lib/gallery.js";
 import { handleScores } from "./api/_lib/scores.js";
 import { handleAdmin, handleAer, handleAuthRoute, handleFaucet, handleStatus } from "./api/_lib/routes.js";
+import cronHandler from "./api/cron.js";
 import { loadSoladaStats } from "./api/_lib/solada.js";
 
 const root = resolve(fileURLToPath(new URL("./dist", import.meta.url)));
@@ -49,6 +50,10 @@ const server = createServer(async (req, res) => {
   }
   if (url.pathname === "/api/admin") {
     await handleAdmin(req, res);
+    return;
+  }
+  if (url.pathname === "/api/cron") {
+    await cronHandler(req, res);
     return;
   }
   if (url.pathname === "/api/solada") {

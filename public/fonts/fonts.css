@@ -1,3 +1,11 @@
+@font-face { font-family: "Cinzel"; src: url(/fonts/display/cinzel.ttf) format("truetype"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Rye"; src: url(/fonts/display/rye.ttf) format("truetype"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Rubik Spray Paint"; src: url(/fonts/display/rubik-spray-paint.ttf) format("truetype"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Press Start 2P"; src: url(/fonts/display/press-start-2p.ttf) format("truetype"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Bangers"; src: url(/fonts/display/bangers.ttf) format("truetype"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "UnifrakturMaguntia"; src: url(/fonts/display/unifrakturmaguntia.ttf) format("truetype"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Righteous"; src: url(/fonts/display/righteous.ttf) format("truetype"); font-weight: 400 700; font-display: swap; }
+
 /* vietnamese */
 @font-face {
   font-family: 'Bricolage Grotesque';

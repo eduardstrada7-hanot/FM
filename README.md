@@ -38,7 +38,7 @@ Add either pair in the Vercel project settings, then redeploy:
 - `KV_REST_API_URL` and `KV_REST_API_TOKEN` from Vercel KV
 - or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` from Upstash Redis
 
-Do not commit the values. The serverless routes are `/api/status`, `/api/scores`, `/api/gallery`, `/api/aer`, `/api/auth`, `/api/faucet`, `/api/admin`, and `/api/solada`.
+Do not commit the values. The serverless routes are `/api/status`, `/api/scores`, `/api/gallery`, `/api/aer`, `/api/auth`, `/api/faucet`, `/api/admin`, `/api/cron`, and `/api/solada`.
 
 ## Aer and the FM faucet
 
@@ -55,7 +55,7 @@ Typical honest earn rates:
 - Print: 180 Aer, up to 8 credited prints a day
 - Gallery post: 600 Aer, up to 3 credited posts a day
 - Daily account cap: 100,000 Aer. Daily IP cap: 150,000 Aer
-- Spin prizes bank outside the daily cap. See the spin table below.
+- Spin prizes and weekly bill-contest prizes bank outside the daily cap. See the spin table and the contest notes below.
 
 Repeatable play inside the cap tops out under 100,000 Aer: 20 maxed catch rounds are 72,000, and the daily challenge, quiz, prints, gallery posts, coin flips, and stacks add the rest. A dedicated honest player can approach 100,000 Aer in a long day and cannot pass the play cap, so 1,000,000 Aer from play alone takes at least 10 days.
 
@@ -126,13 +126,23 @@ Guest mode starts on the first visit and stores a signed guest id in an HttpOnly
 
 Hide for me stores the bill id on that guest or account and leaves the bill on the public wall. Unhide all clears that list. Report adds the bill to the admin review queue at `/api/admin` and does not remove it. An admin can dismiss the report or remove the bill.
 
-## Stickers
+## Weekly bill contest
 
-The meme gallery cards flip to short original money stories. Download and share stay on the front of each card.
+The bill wall runs a free weekly contest. No purchase is required. Aer has no cash value. Signed-in accounts get one vote per bill, up or down. Guests cannot vote, accounts cannot vote for their own bill, and accounts younger than 24 hours cannot vote. A network or device that already sent several votes for the same bill is turned away. Reported bills under review cannot win.
+
+Voting closes every Sunday at 8:00 PM America/New_York. `vercel.json` schedules `/api/cron` every hour in UTC, because that New York hour is not a fixed UTC hour across daylight saving. The handler closes the week only when New York time is at or after Sunday 8:00 PM, and a second run does not pay twice. Set `CRON_SECRET` in Vercel. Vercel sends `Authorization: Bearer CRON_SECRET` on cron calls. The same close also runs when the wall is read, so a late cron still cannot double-pay.
+
+Places go to three different creators, ranked by net votes. A tie goes to the earlier post. If one creator holds more than one top bill, the next eligible bill takes the open place. Prizes are 1,000,000 Aer for first, 500,000 for second, and 200,000 for third, credited on the server outside the daily earn cap. Guest posts can sit on the wall and cannot win, because the prize needs an account.
+
+`CONTEST_ENABLED=false` pauses prize credits. An admin can also pause or resume payouts, force a close, or override a week’s winners with `ADMIN_TOKEN` on `/api/admin` and `kind: "contest"`. Each close, prize, pause, and override is written to the contest audit log.
 
 ## Bills
 
-People download a personalized bill. The default name on the bill is We the People. The printer has ink, paper, border, face, stamp, graffiti, and effect controls, plus a randomize button and a short bill ID. Photos are processed in the browser and are never uploaded. The downloaded PNG includes the finished note.
+People download a personalized bill. The printer is an eight-step maker with a live preview. Photos are oriented, framed, and filtered in the browser and are never uploaded. The downloaded PNG and the share image use that same preview.
+
+## Stickers
+
+The meme gallery cards flip to short original money stories. Download and share stay on the front of each card.
 
 ## Mint a bill as an NFT
 
