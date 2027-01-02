@@ -90,9 +90,8 @@ export function mountAer({ toast }) {
     const closed = faucet.dateOpen !== true;
     if (form) form.hidden = closed;
     if (button) button.disabled = closed;
-    if (payoutEl && closed && !localStorage.getItem(PAYOUT_KEY)) {
-      payoutEl.textContent = faucet.openLabel || "Faucet opens February 2027";
-    }
+    if (payoutEl && closed) payoutEl.hidden = true;
+    if (payoutEl && !closed) payoutEl.hidden = false;
   }
 
   async function refresh() {

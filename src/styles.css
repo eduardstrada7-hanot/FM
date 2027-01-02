@@ -965,7 +965,7 @@ body.reduced-motion .scanlines { display: none; }
   background: rgba(0, 0, 0, 0.22);
 }
 .score-form, .play-panel label { display: grid; gap: 8px; margin-top: 12px; }
-#faucetForm[hidden] { display: none !important; }
+#faucetForm[hidden], #faucetPayout[hidden] { display: none !important; }
 .score-form input,
 .play-panel input {
   width: 100%;
