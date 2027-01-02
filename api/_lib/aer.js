@@ -128,31 +128,53 @@ function rollDay(session) {
   return session;
 }
 
-async function credit(session, amount, reason, ip, outsideCap = false) {
-  return withLock(`fm:aer:lock:${session.id}`, async () => {
-    const fresh = rollDay((await loadSession(session.id)) || session);
-    const want = Math.max(0, Math.floor(amount));
-    if (!want) return 0;
-    let granted = want;
-    if (!outsideCap) {
-      const room = Math.max(0, RATES.dailyCap - (fresh.earnedToday || 0));
-      const ipKey = `fm:aer:ip:${ip}:${fresh.day}`;
-      const ipEarned = Number(await redis(["GET", ipKey]) || 0);
-      const ipRoom = Math.max(0, RATES.ipDailyCap - ipEarned);
-      granted = Math.min(want, room, ipRoom);
-      if (!granted) return 0;
-      fresh.earnedToday += granted;
-      await redis(["INCRBY", ipKey, String(granted)]);
-      await redis(["EXPIRE", ipKey, String(60 * 60 * 48)]);
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function withLedgerLock(sessionId, fn) {
+  let lastError = null;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      return await withLock(`fm:aer:lock:${sessionId}`, fn);
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      lastError = error;
+      await wait(30 + attempt * 20);
     }
-    fresh.balance += granted;
-    session.balance = fresh.balance;
-    session.earnedToday = fresh.earnedToday;
-    session.day = fresh.day;
-    await saveSession(fresh);
-    await pushHistory(fresh.id, { at: Date.now(), delta: granted, reason, balance: fresh.balance });
-    return granted;
-  });
+  }
+  throw lastError;
+}
+
+async function grantCredit(session, amount, reason, ip, outsideCap = false) {
+  const fresh = rollDay((await loadSession(session.id)) || session);
+  const want = Math.max(0, Math.floor(amount));
+  if (!want) return 0;
+  let granted = want;
+  if (!outsideCap) {
+    const room = Math.max(0, RATES.dailyCap - (fresh.earnedToday || 0));
+    const ipKey = `fm:aer:ip:${ip}:${fresh.day}`;
+    const ipEarned = Number(await redis(["GET", ipKey]) || 0);
+    const ipRoom = Math.max(0, RATES.ipDailyCap - ipEarned);
+    granted = Math.min(want, room, ipRoom);
+    if (!granted) return 0;
+    fresh.earnedToday += granted;
+    await redis(["INCRBY", ipKey, String(granted)]);
+    await redis(["EXPIRE", ipKey, String(60 * 60 * 48)]);
+  }
+  fresh.balance += granted;
+  session.balance = fresh.balance;
+  session.earnedToday = fresh.earnedToday;
+  session.day = fresh.day;
+  session.heroClicksToday = fresh.heroClicksToday || 0;
+  session.heroClickEarnedToday = fresh.heroClickEarnedToday || 0;
+  await saveSession(fresh);
+  await pushHistory(fresh.id, { at: Date.now(), delta: granted, reason, balance: fresh.balance });
+  return granted;
+}
+
+async function credit(session, amount, reason, ip, outsideCap = false) {
+  return withLedgerLock(session.id, () => grantCredit(session, amount, reason, ip, outsideCap));
 }
 
 async function awardBadge(session, id, ip) {
@@ -550,12 +572,13 @@ export async function creditHeroClicks(req, res, body) {
   const ip = clientIp(req);
   const clicks = Math.floor(Number(body.clicks) || 0);
   const spanMs = Math.max(0, Math.floor(Number(body.spanMs) || 0));
-  if (clicks < 1 || clicks > 6) {
+  if (clicks < 1 || clicks > 8) {
     const error = new Error("That click burst was ignored.");
     error.status = 429;
     throw error;
   }
-  if (clicks >= 3 && spanMs < (clicks - 1) * 220) {
+  // People can tap several times in one short batch. Reject only machine-speed bursts.
+  if (clicks >= 5 && spanMs < (clicks - 1) * 50) {
     const error = new Error("That click burst was ignored.");
     error.status = 429;
     throw error;
@@ -571,52 +594,72 @@ export async function creditHeroClicks(req, res, body) {
     error.status = 429;
     throw error;
   }
-  const stampKey = `fm:aer:hero:${session.id}`;
-  const now = Date.now();
-  const recent = ((await redis(["LRANGE", stampKey, "0", "8"])) || [])
-    .map((value) => Number(value))
-    .filter((value) => now - value < 1000);
-  const rateRoom = Math.max(0, 3 - recent.length);
-  const dayRoom = Math.max(0, RATES.heroClicksPerDay - (session.heroClicksToday || 0));
-  const clickRoom = Math.max(0, RATES.heroClickDailyCap - (session.heroClickEarnedToday || 0));
-  const allowed = Math.min(clicks, rateRoom, dayRoom, Math.floor(clickRoom / RATES.heroClick));
-  if (clicks > rateRoom + 1) {
-    const error = new Error("That click burst was ignored.");
-    error.status = 429;
-    throw error;
-  }
-  if (!allowed) {
-    const capped = dayRoom <= 0 || clickRoom < RATES.heroClick;
+  return withLedgerLock(session.id, async () => {
+    const fresh = rollDay((await loadSession(session.id)) || session);
+    const stampKey = `fm:aer:hero:${fresh.id}`;
+    const now = Date.now();
+    const recent = ((await redis(["LRANGE", stampKey, "0", "8"])) || [])
+      .map((value) => Number(value))
+      .filter((value) => now - value < 1000);
+    const rateRoom = Math.max(0, 3 - recent.length);
+    const dayRoom = Math.max(0, RATES.heroClicksPerDay - (fresh.heroClicksToday || 0));
+    const clickRoom = Math.max(0, RATES.heroClickDailyCap - (fresh.heroClickEarnedToday || 0));
+    const dailyRoom = Math.max(0, RATES.dailyCap - (fresh.earnedToday || 0));
+    const ipKey = `fm:aer:ip:${ip}:${fresh.day}`;
+    const ipEarned = Number((await redis(["GET", ipKey])) || 0);
+    const ipRoom = Math.max(0, RATES.ipDailyCap - ipEarned);
+    const allowed = Math.min(
+      clicks,
+      rateRoom,
+      dayRoom,
+      Math.floor(clickRoom / RATES.heroClick),
+      Math.floor(dailyRoom / RATES.heroClick),
+      Math.floor(ipRoom / RATES.heroClick),
+    );
+    const clickCapped = dayRoom <= 0 || clickRoom < RATES.heroClick;
+    const dailyCapped = dailyRoom < RATES.heroClick || ipRoom < RATES.heroClick;
+    const capNote = clickCapped
+      ? "Daily click cap reached, go play for more Aer"
+      : dailyCapped
+        ? "No Aer for this. The daily Aer cap is full."
+        : "";
+    if (!allowed) {
+      return {
+        gained: 0,
+        credited: 0,
+        capped: Boolean(capNote),
+        heroClicksToday: fresh.heroClicksToday || 0,
+        heroClicksCap: RATES.heroClicksPerDay,
+        earnedToday: fresh.earnedToday || 0,
+        dailyCap: RATES.dailyCap,
+        balance: fresh.balance,
+        note: capNote,
+      };
+    }
+    const gained = await grantCredit(fresh, allowed * RATES.heroClick, "Hero token click", ip);
+    const credited = Math.floor(gained / RATES.heroClick);
+    fresh.heroClicksToday = (fresh.heroClicksToday || 0) + credited;
+    fresh.heroClickEarnedToday = (fresh.heroClickEarnedToday || 0) + credited * RATES.heroClick;
+    await saveSession(fresh);
+    for (let i = 0; i < credited; i += 1) {
+      await redis(["LPUSH", stampKey, String(now)]);
+    }
+    await redis(["LTRIM", stampKey, "0", "8"]);
+    await redis(["EXPIRE", stampKey, "4"]);
+    const reachedClickCap = (fresh.heroClicksToday || 0) >= RATES.heroClicksPerDay
+      || (fresh.heroClickEarnedToday || 0) >= RATES.heroClickDailyCap;
     return {
-      gained: 0,
-      credited: 0,
-      capped,
-      heroClicksToday: session.heroClicksToday || 0,
+      gained,
+      credited,
+      capped: reachedClickCap,
+      heroClicksToday: fresh.heroClicksToday || 0,
       heroClicksCap: RATES.heroClicksPerDay,
-      balance: session.balance,
-      note: capped ? "Daily click cap reached, go play for more Aer" : "",
+      earnedToday: fresh.earnedToday || 0,
+      dailyCap: RATES.dailyCap,
+      balance: fresh.balance,
+      note: reachedClickCap ? "Daily click cap reached, go play for more Aer" : "",
     };
-  }
-  const gained = await credit(session, allowed * RATES.heroClick, "Hero token click", ip);
-  const credited = Math.floor(gained / RATES.heroClick);
-  session.heroClicksToday = (session.heroClicksToday || 0) + credited;
-  session.heroClickEarnedToday = (session.heroClickEarnedToday || 0) + credited * RATES.heroClick;
-  await saveSession(session);
-  for (let i = 0; i < credited; i += 1) {
-    await redis(["LPUSH", stampKey, String(now)]);
-  }
-  await redis(["LTRIM", stampKey, "0", "8"]);
-  await redis(["EXPIRE", stampKey, "4"]);
-  const capped = (session.heroClicksToday || 0) >= RATES.heroClicksPerDay || gained < allowed * RATES.heroClick;
-  return {
-    gained,
-    credited,
-    capped,
-    heroClicksToday: session.heroClicksToday || 0,
-    heroClicksCap: RATES.heroClicksPerDay,
-    balance: session.balance,
-    note: capped ? "Daily click cap reached, go play for more Aer" : "",
-  };
+  });
 }
 
 export async function creditSiteClicks(req, res, body) {

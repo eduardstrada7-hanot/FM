@@ -145,14 +145,16 @@ export function createScene({ canvas, lowPower, reducedMotion, onReady, onRain }
     const visW = visH * camera.aspect;
     const stage = document.getElementById("heroStage")?.getBoundingClientRect();
     const cx = stage ? stage.left + stage.width / 2 : width * (mobile ? 0.5 : 0.72);
-    const captionRoom = 92;
+    const foot = document.querySelector(".hero-foot")?.getBoundingClientRect();
+    const captionRoom = Math.max(108, (foot?.height || 78) + 22);
     const usable = Math.max(180, (stage?.height || 420) - captionRoom);
     const cy = stage ? stage.top + usable * (mobile ? 0.46 : 0.48) : height * 0.38;
     const tokenX = ((cx / width) * 2 - 1) * (visW / 2);
     heroY = -(((cy / height) * 2 - 1) * (visH / 2));
     const stageWorldW = ((stage?.width || width * 0.9) / width) * visW;
     const stageWorldH = (usable / height) * visH;
-    const tokenScale = Math.min(mobile ? 0.62 : 0.78, (stageWorldW * 0.52) / 2.35, (stageWorldH * 0.72) / 2.35);
+    const ring = 3.55;
+    const tokenScale = Math.min(mobile ? 0.56 : 0.68, (stageWorldW * 0.7) / ring, (stageWorldH * 0.78) / ring);
     coinGroup.position.set(tokenX, heroY, 0.2);
     coinGroup.scale.setScalar(tokenScale);
     billGroup.visible = false;
@@ -222,6 +224,8 @@ export function createScene({ canvas, lowPower, reducedMotion, onReady, onRain }
   window.addEventListener("pointerup", onPointerUp);
   window.addEventListener("resize", resize);
   window.visualViewport?.addEventListener("resize", resize);
+  const heroFoot = document.querySelector(".hero-foot");
+  if (heroFoot && window.ResizeObserver) new ResizeObserver(() => placeHero()).observe(heroFoot);
 
   const clock = new THREE.Clock();
   function frame() {

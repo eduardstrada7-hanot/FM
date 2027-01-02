@@ -283,8 +283,8 @@ async function boot() {
       paintHeroClicks(data.heroClicksToday, data.heroClicksCap, data.note);
       aerFeedback.sync({ ...aerApi.state?.(), ...data, configured: true });
       if (!data.credited) aerFeedback.rejected(data.note || "No Aer for this.", data.balance);
-      else if (data.credited < clicks) aerFeedback.capped(data.note || "Some clicks earned no Aer.");
       else if (data.note) aerFeedback.capped(data.note);
+      else if (data.credited < clicks) aerFeedback.capped("Some clicks earned no Aer.");
     } catch (error) {
       aerFeedback.rejected(error?.message || "No Aer for this.", aerApi.state?.().balance);
       if (error?.message) floatHeroAer(error.message);
@@ -299,13 +299,15 @@ async function boot() {
     const dailyFull = (state.earnedToday || 0) >= (state.dailyCap || 100000);
     if (state.configured && clicksToday + pendingClicks < clickCap && !dailyFull) {
       aerFeedback.optimistic(100, lastRainAt);
+      paintHeroClicks(clicksToday + pendingClicks + 1, clickCap);
     } else if (state.configured) {
       aerFeedback.capped(dailyFull ? "No Aer for this. The daily Aer cap is full." : "Daily click cap reached, go play for more Aer");
     }
     pendingClicks += 1;
     if (!clickBatchAt) clickBatchAt = Date.now();
     window.clearTimeout(clickFlush);
-    clickFlush = window.setTimeout(flushHeroClicks, 420);
+    if (pendingClicks >= 8) flushHeroClicks();
+    else clickFlush = window.setTimeout(flushHeroClicks, 450);
   }
 
   let scene = null;
