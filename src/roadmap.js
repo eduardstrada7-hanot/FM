@@ -79,6 +79,9 @@ export function mountRoadmap({ onLayout } = {}) {
         openId = openId === button.dataset.mile ? "" : button.dataset.mile;
         paint();
         onLayout?.();
+        if (openId) {
+          root.querySelector(".mile.open")?.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
       });
     });
   }

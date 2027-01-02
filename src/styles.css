@@ -708,7 +708,7 @@ fieldset { border: 0; margin: 0; padding: 0; }
 }
 .road-filters button.on { background: rgba(60, 240, 255, 0.16); border-color: rgba(60, 240, 255, 0.5); }
 .road { grid-template-columns: 1fr; }
-.mile { padding: 0; overflow: hidden; }
+.mile { padding: 0; overflow: hidden; scroll-margin-top: 84px; scroll-margin-bottom: 24px; }
 .mile-toggle {
   width: 100%;
   display: grid;
@@ -1051,6 +1051,8 @@ body.reduced-motion .scanlines { display: none; }
     grid-template-columns: 1fr;
   }
   #aer { padding-bottom: 140px; }
+  #roadmap { padding-bottom: 140px; }
+  .mile, .mile-detail { scroll-margin-bottom: 140px; }
   #faucetForm, #faucetForm .btn, #faucetAddress, #faucetPayout { scroll-margin-bottom: 140px; }
   .play-tabs {
     flex-wrap: nowrap;
