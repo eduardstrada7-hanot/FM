@@ -8,7 +8,7 @@ function loadBillTexture(loader, onReady) {
   return texture;
 }
 
-export function createScene({ canvas, lowPower, reducedMotion, onReady }) {
+export function createScene({ canvas, lowPower, reducedMotion, onReady, onRain }) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: !lowPower,
@@ -145,11 +145,14 @@ export function createScene({ canvas, lowPower, reducedMotion, onReady }) {
     const visW = visH * camera.aspect;
     const stage = document.getElementById("heroStage")?.getBoundingClientRect();
     const cx = stage ? stage.left + stage.width / 2 : width * (mobile ? 0.5 : 0.72);
-    const cy = stage ? stage.top + stage.height * (mobile ? 0.42 : 0.46) : height * 0.38;
+    const captionRoom = 92;
+    const usable = Math.max(180, (stage?.height || 420) - captionRoom);
+    const cy = stage ? stage.top + usable * (mobile ? 0.46 : 0.48) : height * 0.38;
     const tokenX = ((cx / width) * 2 - 1) * (visW / 2);
     heroY = -(((cy / height) * 2 - 1) * (visH / 2));
     const stageWorldW = ((stage?.width || width * 0.9) / width) * visW;
-    const tokenScale = Math.min(mobile ? 0.78 : 1.05, (stageWorldW * 0.62) / 2.35);
+    const stageWorldH = (usable / height) * visH;
+    const tokenScale = Math.min(mobile ? 0.62 : 0.78, (stageWorldW * 0.52) / 2.35, (stageWorldH * 0.72) / 2.35);
     coinGroup.position.set(tokenX, heroY, 0.2);
     coinGroup.scale.setScalar(tokenScale);
     billGroup.visible = false;
@@ -205,8 +208,11 @@ export function createScene({ canvas, lowPower, reducedMotion, onReady }) {
     pointer.lastY = event.clientY;
   }
 
-  function onPointerUp() {
-    if (pointer.down && !pointer.drag) spawnRain(lowPower ? 12 : 26);
+  function onPointerUp(event) {
+    if (pointer.down && !pointer.drag) {
+      spawnRain(lowPower ? 12 : 26);
+      onRain?.(event);
+    }
     pointer.down = false;
   }
 

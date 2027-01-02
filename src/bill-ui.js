@@ -265,7 +265,7 @@ export function bindBillMaker({ logo, toast, shareHref, siteUrl, onPrint }) {
     document.getElementById("wizardBack").disabled = step === 1;
     document.getElementById("wizardNext").textContent = step === 8 ? "Done" : "Next";
     document.getElementById("wizardSkip").hidden = !OPTIONAL.has(step);
-    if (scrollStep && window.matchMedia("(max-width: 860px)").matches) {
+    if (scrollStep) {
       form.querySelector(`[data-step="${step}"]`)?.scrollIntoView({ block: "start", behavior: "auto" });
     }
   }

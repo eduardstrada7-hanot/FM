@@ -1,0 +1,23 @@
+{
+  "total": 10224,
+  "counts": {
+    "money": 243,
+    "crypto": 63,
+    "animals": 140,
+    "movies": 640,
+    "history": 591,
+    "science": 942,
+    "geography": 4330,
+    "sports": 215,
+    "music": 563,
+    "food": 64,
+    "space": 102,
+    "pop": 2331
+  },
+  "opentdbKept": 5177,
+  "sources": [
+    "Open Trivia Database, CC BY-SA 4.0, https://opentdb.com/",
+    "Wikidata facts, CC0, https://www.wikidata.org/",
+    "Original FunyMuny questions"
+  ]
+}

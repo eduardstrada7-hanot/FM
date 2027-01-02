@@ -27,7 +27,7 @@ function escapeHtml(value) {
   }[char]));
 }
 
-export function mountAer({ toast }) {
+export function mountAer({ toast, feedback }) {
   const chip = document.getElementById("aerBalance");
   const panelBalance = document.getElementById("aerPanelBalance");
   const historyEl = document.getElementById("aerHistory");
@@ -107,10 +107,48 @@ export function mountAer({ toast }) {
     });
   }
 
+  function paintConvert() {
+    const balanceEl = document.getElementById("convertBalance");
+    const fill = document.getElementById("convertFill");
+    const progress = document.getElementById("convertProgress");
+    const range = document.getElementById("convertRange");
+    const calc = document.getElementById("convertCalc");
+    const bill = document.getElementById("convertBillFm");
+    const note = document.getElementById("convertFaucetNote");
+    const balance = state.configured ? Math.max(0, Math.floor(Number(state.balance) || 0)) : 0;
+    const unit = 1_000_000;
+    if (balanceEl) balanceEl.textContent = state.configured ? `${formatAer(balance)} Aer` : "Aer ledger offline";
+    const toward = balance % unit;
+    if (fill) fill.style.width = `${Math.min(100, (toward / unit) * 100)}%`;
+    if (progress) {
+      const ready = Math.floor(balance / unit);
+      progress.textContent = state.configured
+        ? `${formatAer(toward)} / ${formatAer(unit)} Aer toward the next 10 FM. Ready units: ${ready}.`
+        : "Progress shows when the Aer ledger is on.";
+    }
+    if (range) {
+      range.max = String(Math.max(unit, balance));
+      if (Number(range.value) > Number(range.max)) range.value = range.max;
+    }
+    const picked = Math.max(0, Math.floor(Number(range?.value) || 0));
+    const fm = (picked / unit) * 10;
+    if (calc) calc.textContent = `${formatAer(picked)} Aer = ${fm.toFixed(2)} FM`;
+    if (bill) bill.textContent = `${fm.toFixed(2)} FM`;
+    if (note) {
+      note.textContent = faucet.dateOpen === false
+        ? `${faucet.openLabel || "Faucet opens February 2027"}. Sign in to redeem later. Guests can still earn and bank Aer.`
+        : state.configured && !state.canRedeem
+          ? "Sign in to redeem. Guest Aer stays banked until then."
+          : "Redeeming needs a full unit, an account, and an open faucet.";
+    }
+  }
+
   function paint() {
     const label = state.configured ? formatAer(state.balance) : "—";
-    if (chip) chip.textContent = label;
+    if (chip && !feedback) chip.textContent = label;
+    feedback?.sync(state);
     if (panelBalance) panelBalance.textContent = state.configured ? `${label} Aer` : "Aer ledger offline";
+    paintConvert();
     if (noteEl) {
       noteEl.textContent = state.configured
         ? `Today ${formatAer(state.earnedToday || 0)} / ${formatAer(state.dailyCap || 0)} Aer from play. Spin prizes bank outside that cap. Fun points only. No cash value.`
@@ -179,7 +217,7 @@ export function mountAer({ toast }) {
     return refreshJob;
   }
 
-  async function post(action, extra = {}) {
+  async function post(action, extra = {}, quiet = false) {
     if (!state.configured) await refresh();
     if (!state.configured) return null;
     const data = await api("/api/aer", {
@@ -188,7 +226,14 @@ export function mountAer({ toast }) {
       body: JSON.stringify({ action, ...extra }),
     });
     await refresh();
-    if (data.gained) toast(`+${formatAer(data.gained)} Aer`);
+    if (quiet) return data;
+    const gained = Math.floor(Number(data.gained) || 0);
+    if (gained > 0) {
+      feedback?.credited({ gained, balance: state.balance, state });
+      if (gained >= (feedback?.bigAward || 1000)) toast(`+${formatAer(gained)} Aer`);
+    } else if (data.capped) {
+      feedback?.capped(data.note || "No Aer for this. A daily cap is already full.");
+    }
     return data;
   }
 
@@ -219,6 +264,22 @@ export function mountAer({ toast }) {
       if (button) button.disabled = false;
     }
   });
+
+  document.getElementById("convertRange")?.addEventListener("input", () => paintConvert());
+  api("/api/faucet?mine=1").then((data) => {
+    const list = document.getElementById("convertHistory");
+    if (!list) return;
+    const rows = data.payouts || [];
+    list.innerHTML = rows.length
+      ? rows.map((row) => {
+        const when = row.createdAt ? new Date(row.createdAt).toLocaleString() : "";
+        const link = row.txHash && row.explorer
+          ? ` <a href="${escapeHtml(row.explorer)}" target="_blank" rel="noopener noreferrer">Transaction</a>`
+          : "";
+        return `<li><span>${escapeHtml(row.status || "pending")} · ${escapeHtml(when)}</span><strong>${escapeHtml(String(row.fm || 10))} FM${link}</strong></li>`;
+      }).join("")
+      : "<li>No redemptions yet.</li>";
+  }).catch(() => {});
 
   refresh();
 
@@ -261,6 +322,19 @@ export function mountAer({ toast }) {
         return null;
       }
     },
+    async answerQuiz(extra) {
+      if (!quizId) return null;
+      try {
+        return await api("/api/aer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "quiz-answer", quizId, ...extra }),
+        });
+      } catch (error) {
+        toast(error.message);
+        return null;
+      }
+    },
     async finishQuiz(answers) {
       if (!quizId) return null;
       const wait = Math.max(0, 20_000 - (Date.now() - quizStarted));
@@ -274,7 +348,7 @@ export function mountAer({ toast }) {
     },
     async spin() {
       try {
-        return await post("spin");
+        return await post("spin", {}, true);
       } catch (error) {
         toast(error.message);
         return null;
@@ -282,11 +356,37 @@ export function mountAer({ toast }) {
     },
     async print() {
       try {
-        await post("print");
+        return await post("print");
       } catch {
         // Printing still works if Aer is offline.
+        return null;
       }
     },
+    async siteClick(extra) {
+      if (!state.configured) await refresh();
+      if (!state.configured) return null;
+      const data = await api("/api/aer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "site-click", ...extra }),
+      });
+      state = { ...state, ...data, balance: data.balance ?? state.balance };
+      paint();
+      return data;
+    },
+    async heroClick(extra) {
+      if (!state.configured) await refresh();
+      if (!state.configured) return null;
+      const data = await api("/api/aer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "hero-click", ...extra }),
+      });
+      state = { ...state, ...data, balance: data.balance ?? state.balance };
+      paint();
+      return data;
+    },
+    feedback,
     post,
   };
 }

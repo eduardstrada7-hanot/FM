@@ -53,7 +53,7 @@ export const ROADMAP = [
     status: "done",
     when: "Shipped",
     title: "Category quiz",
-    summary: "Twelve categories, 40 questions each, graded on the server.",
+    summary: "Twelve categories and a server-side bank of about 10,000 questions.",
     detail: "Pick categories and a difficulty. Correct answers earn Aer, with a daily limit. Not financial advice.",
   },
   {
@@ -109,8 +109,8 @@ export const ROADMAP = [
     status: "done",
     when: "Shipped",
     title: "Aer points",
-    summary: "Play can bank Aer fun points.",
-    detail: "Aer have no cash value. A full 1,000,000 Aer is the redeem unit once the faucet opens. The faucet can pause.",
+    summary: "Play, click, earn Aer, convert to $FM.",
+    detail: "Site clicks earn 10 Aer. Hero bill-rain clicks earn 100 Aer, up to 10,000 a day. Aer have no cash value. A full 1,000,000 Aer converts to 10 FM once the faucet opens. The faucet can pause.",
   },
   {
     id: "graduation",

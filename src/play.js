@@ -1,5 +1,5 @@
 import { INK_PRESETS, STAMP_CHOICES } from "./bill.js";
-import { mountSpinWheel } from "./spin-wheel.js";
+import { isMuted, mountSpinWheel, setMuted } from "./spin-wheel.js";
 
 const UNLOCK_KEY = "funymuny-unlocks";
 const DAILY_KEY = "funymuny-daily";
@@ -522,12 +522,16 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
     try {
       const status = await api("/api/status");
       if (!status.configured) throw new Error("local");
-      await api("/api/gallery", {
+      const posted = await api("/api/gallery", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nickname: nick, settings, thumb, clientId: clientId() }),
       });
       toast("Bill posted to the wall.");
+      const galleryGain = Math.floor(Number(posted?.aer) || 0);
+      const galleryState = await aer?.refresh?.();
+      if (galleryGain > 0) aer?.feedback?.credited({ gained: galleryGain, balance: galleryState?.balance, state: galleryState });
+      else if (galleryState?.configured) aer?.feedback?.capped("No Aer for this. The wall post cap is already full.");
     } catch (error) {
       if (error.message !== "local" && !String(error.message).includes("Failed to fetch")) {
         toast(error.message);
@@ -557,9 +561,11 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
       <ul class="spin-prizes">${odds.prizes.map((prize) => `<li>${prize.index + 1}. ${prize.label} · ${(prize.odds * 100).toFixed(2)}%</li>`).join("")}</ul>`;
   }
 
+  let spinPaint = 0;
   async function paintSpin() {
+    const ticket = ++spinPaint;
     const result = document.getElementById("spinResult");
-    const state = aer?.state?.() || {};
+    let state = aer?.state?.() || {};
     let odds = state.spinOdds;
     if (!odds?.prizes) {
       try {
@@ -568,11 +574,20 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
         odds = null;
       }
     }
+    if (ticket !== spinPaint) return;
+    state = aer?.state?.() || state;
     paintOdds(odds);
     if (result) {
       result.textContent = state.configured
         ? `${state.spinsLeft ?? 1} free spin${(state.spinsLeft ?? 1) === 1 ? "" : "s"} left today. Drag or flick the wheel. No purchase and no paid re-spin.`
         : "The wheel needs the Aer ledger before a spin can pay.";
+    }
+    const count = document.getElementById("spinCount");
+    if (count) count.textContent = `Spins left today: ${state.spinsLeft ?? 1}`;
+    const mute = document.getElementById("spinMute");
+    if (mute) {
+      mute.textContent = isMuted() ? "Unmute wheel" : "Mute wheel";
+      mute.setAttribute("aria-pressed", isMuted() ? "true" : "false");
     }
   }
 
@@ -588,32 +603,79 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
     await wheelUi.land(remote.prize.index, 10);
     const cosmetic = SPIN_PRIZES.find((prize) => prize.id !== "cheer" && !unlocks().has(prize.id));
     if (cosmetic) grant(cosmetic.id);
-    wheelUi.reveal(`${remote.prize.label}`);
+    const prizeAer = remote.prize.aer || 0;
+    wheelUi.reveal(`${remote.prize.label}`, prizeAer);
+    wheelUi.burst(prizeAer >= 100000);
+    aer?.refresh?.().then((state) => {
+      aer?.feedback?.credited({
+        gained: remote.gained || prizeAer,
+        balance: state?.balance ?? remote.balance,
+        state,
+        point: wheelPoint(),
+      });
+    });
     award("spin");
-    toast(cosmetic ? `Spin landed on ${remote.prize.label}. ${cosmetic.label} unlocked.` : `Spin landed on ${remote.prize.label}.`);
+    if ((remote.gained || prizeAer) >= 1000) {
+      toast(cosmetic ? `Spin landed on ${remote.prize.label}. ${cosmetic.label} unlocked.` : `Spin landed on ${remote.prize.label}.`);
+    }
     spinning = false;
     paintSpin();
+  }
+
+  function wheelPoint() {
+    const stage = document.getElementById("spinStage")?.getBoundingClientRect();
+    if (!stage) return aer?.feedback?.point?.();
+    return { x: stage.left + stage.width / 2, y: stage.top + stage.height / 2 };
   }
 
   let quizAnswers = [];
   let serverQuiz = null;
 
+  const QUIZ_ART = {
+    money: "💵", crypto: "🪙", animals: "🐾", movies: "🎬", history: "🏛️", science: "🔬",
+    geography: "🌍", sports: "🏅", music: "🎵", food: "🍜", space: "🪐", pop: "✨",
+  };
+  let quizCombo = 0;
+  let quizTimer = 0;
+  let quizTick = 0;
+  let quizBusy = false;
+
   function selectedCategories() {
-    return [...document.querySelectorAll("#quizCats input:checked")].map((input) => input.value);
+    return [...document.querySelectorAll("#quizCats .quiz-card.on")].map((button) => button.dataset.cat);
   }
 
-  async function beginQuiz() {
+  function paintQuizMeta() {
+    const state = aer?.state?.() || {};
+    const progress = document.getElementById("quizProgress");
+    const flame = document.getElementById("quizFlame");
+    if (progress) {
+      progress.textContent = state.configured
+        ? `Daily progress: ${state.quizRoundsToday || 0}/${state.quizRoundsCap || 8} rounds.`
+        : "Daily progress shows when the Aer ledger is on.";
+    }
+    if (flame) flame.textContent = `Streak flame: ${state.quizStreak || quizCombo || 0}`;
+  }
+
+  async function beginQuiz(randomMix = false) {
     quizIndex = 0;
     quizScore = 0;
     quizAnswers = [];
-    const categories = selectedCategories();
-    const difficulty = document.getElementById("quizDifficulty")?.value || "";
+    quizCombo = 0;
+    quizBusy = false;
+    const categories = randomMix ? [] : selectedCategories();
+    if (!randomMix && !categories.length) {
+      document.getElementById("quizBox").innerHTML = `<p class="fine">Pick at least one category, or use Random mix.</p>`;
+      return;
+    }
+    const difficulty = randomMix ? "" : (document.getElementById("quizDifficulty")?.value || "");
     const started = await aer?.startQuiz?.({ categories, difficulty });
     serverQuiz = started?.questions || null;
     if (!serverQuiz) {
       document.getElementById("quizBox").innerHTML = `<p class="fine">The quiz could not start. Pick at least one category and try again after the Aer ledger is on.</p>`;
       return;
     }
+    document.getElementById("quizStart")?.classList.add("quiz-start-pop");
+    window.setTimeout(() => document.getElementById("quizStart")?.classList.remove("quiz-start-pop"), 500);
     paintQuiz();
   }
 
@@ -626,22 +688,57 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
       { id: "geography", label: "Geography" }, { id: "sports", label: "Sports" }, { id: "music", label: "Music" },
       { id: "food", label: "Food" }, { id: "space", label: "Space" }, { id: "pop", label: "Pop culture" },
     ];
-    box.innerHTML = list.map((item) => `<label class="chip"><input type="checkbox" value="${item.id}" checked /> ${item.label}</label>`).join("");
+    const previous = new Set(selectedCategories());
+    box.innerHTML = list.map((item) => {
+      const on = previous.size ? previous.has(item.id) : true;
+      return `<button type="button" class="quiz-card${on ? " on" : ""}" data-cat="${item.id}" aria-pressed="${on ? "true" : "false"}"><img src="/quiz/${item.id}.svg" alt="" width="48" height="48" loading="lazy" /><strong>${item.label}</strong><span class="fine">${item.count || ""} questions</span></button>`;
+    }).join("");
+    box.querySelectorAll(".quiz-card").forEach((button) => {
+      button.addEventListener("click", () => {
+        button.classList.toggle("on");
+        button.setAttribute("aria-pressed", button.classList.contains("on") ? "true" : "false");
+      });
+    });
+    paintQuizMeta();
+  }
+
+  function quizShareCard(score, total, title) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 480;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#12081f";
+    ctx.fillRect(0, 0, 900, 480);
+    ctx.fillStyle = "#ffe66d";
+    ctx.font = "800 42px Bricolage Grotesque, sans-serif";
+    ctx.fillText("FunyMuny quiz", 48, 90);
+    ctx.fillStyle = "#f7f3ff";
+    ctx.font = "700 32px Bricolage Grotesque, sans-serif";
+    ctx.fillText(title, 48, 170);
+    ctx.fillText(`${score} of ${total} correct`, 48, 230);
+    ctx.fillStyle = "#c9c0e4";
+    ctx.font = "500 24px Bricolage Grotesque, sans-serif";
+    ctx.fillText("Funny money, serious mission.", 48, 300);
+    return canvas.toDataURL("image/png");
   }
 
   function paintQuiz() {
     const box = document.getElementById("quizBox");
     const questions = serverQuiz || QUIZ;
+    window.clearInterval(quizTick);
     if (quizIndex >= questions.length) {
       const showResult = (score) => {
         const result = [...RESULTS].reverse().find((item) => score >= item.min) || RESULTS[0];
+        const card = quizShareCard(score, questions.length, result.title);
         box.innerHTML = `
           <p class="eyebrow">Your type</p>
           <h3>${result.title}</h3>
           <p>${result.line}</p>
           <p class="fine">You got ${score} of ${questions.length}. Correct answers earn Aer on the server. This is not financial advice.</p>
+          <img class="quiz-share-card" alt="Quiz result card" src="${card}" />
           <div class="form-actions">
-            <a class="btn btn-buy" id="quizShare" target="_blank" rel="noopener noreferrer" href="${shareHref(`I got ${result.title} on the FunyMuny quiz. Funny money, serious mission.`)}">Share on X</a>
+            <a class="btn btn-buy" id="quizShare" target="_blank" rel="noopener noreferrer" href="${shareHref(`I scored ${score}/${questions.length} and got ${result.title} on the FunyMuny quiz. Funny money, serious mission.`)}">Share on X</a>
+            <a class="btn btn-ghost" id="quizCardSave" download="funymuny-quiz.png" href="${card}">Save card</a>
             <button class="btn btn-ghost" id="quizAgain" type="button">Try again</button>
           </div>
         `;
@@ -649,12 +746,12 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
           beginQuiz();
         });
         award("quiz");
+        paintQuizMeta();
       };
       if (serverQuiz) {
         box.innerHTML = `<p class="fine">Checking the joke sheet…</p>`;
         aer?.finishQuiz?.(quizAnswers).then((graded) => {
           showResult(Number.isFinite(graded?.score) ? graded.score : quizScore);
-          if (graded?.gained) toast(`+${graded.gained} Aer`);
         });
       } else {
         showResult(quizScore);
@@ -662,21 +759,70 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
       return;
     }
     const item = questions[quizIndex];
+    quizTimer = 20;
+    const art = item.image || `/quiz/${item.category || "pop"}.svg`;
     box.innerHTML = `
-      <p class="fine">Question ${quizIndex + 1} of ${questions.length}</p>
-      <h3>${item.q}</h3>
-      <div class="quiz-choices">
-        ${item.choices.map((choice, index) => `<button type="button" data-choice="${index}">${choice}</button>`).join("")}
+      <div class="quiz-card-play">
+        <div class="quiz-qhead">
+          <img src="${art}" alt="" width="56" height="56" loading="lazy" />
+          <p class="fine">Question ${quizIndex + 1} of ${questions.length} · ${item.category || "mix"} · combo ${quizCombo}</p>
+        </div>
+        <div class="quiz-timer" id="quizTimer" style="--timer:100%"><span>20</span></div>
+        <h3>${item.q}</h3>
+        <div class="quiz-choices">
+          ${item.choices.map((choice, index) => `<button type="button" data-choice="${index}">${choice}</button>`).join("")}
+        </div>
+        <p class="fine" id="quizFact" hidden></p>
       </div>
     `;
-    box.querySelectorAll("[data-choice]").forEach((button) => {
-      button.addEventListener("click", () => {
-        const choice = Number(button.dataset.choice);
-        quizAnswers.push(choice);
-        if (!serverQuiz && choice === item.answer) quizScore += 1;
-        quizIndex += 1;
-        paintQuiz();
+    const settle = async (choice) => {
+      if (quizBusy) return;
+      quizBusy = true;
+      window.clearInterval(quizTick);
+      quizAnswers.push(choice);
+      let correct = !serverQuiz && choice === item.answer;
+      let fact = "";
+      let answerIndex = item.answer;
+      if (serverQuiz) {
+        const graded = await aer?.answerQuiz?.({ index: quizIndex, choice });
+        correct = Boolean(graded?.correct);
+        fact = graded?.fact || "";
+        answerIndex = Number.isFinite(graded?.answer) ? graded.answer : -1;
+      }
+      box.querySelectorAll("[data-choice]").forEach((choiceButton) => {
+        const value = Number(choiceButton.dataset.choice);
+        if (value === answerIndex) choiceButton.classList.add("right");
+        if (value === choice && !correct) choiceButton.classList.add("wrong");
+        if (correct && value === choice) choiceButton.classList.add("burst");
       });
+      if (correct) {
+        quizScore += 1;
+        quizCombo += 1;
+      } else {
+        quizCombo = 0;
+      }
+      const factEl = document.getElementById("quizFact");
+      if (factEl) {
+        factEl.hidden = false;
+        factEl.textContent = correct ? `Correct. ${fact}` : `Not that one. ${fact}`;
+      }
+      paintQuizMeta();
+      window.setTimeout(() => {
+        quizIndex += 1;
+        quizBusy = false;
+        paintQuiz();
+        }, reducedMotion ? 700 : 2600);
+    };
+    quizTick = window.setInterval(() => {
+      quizTimer = Math.max(0, quizTimer - 1);
+      const ring = document.getElementById("quizTimer");
+      if (!ring) return;
+      ring.style.setProperty("--timer", `${(quizTimer / 20) * 100}%`);
+      ring.querySelector("span").textContent = String(quizTimer);
+      if (quizTimer <= 0) settle(-1);
+    }, 1000);
+    box.querySelectorAll("[data-choice]").forEach((button) => {
+      button.addEventListener("click", () => settle(Number(button.dataset.choice)));
     });
   }
 
@@ -686,7 +832,19 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
     toast("Today’s bill is on the press.");
   });
   document.getElementById("spinBtn").addEventListener("click", spin);
-  document.getElementById("quizStart")?.addEventListener("click", beginQuiz);
+  document.getElementById("spinMute")?.addEventListener("click", () => {
+    setMuted(!isMuted());
+    paintSpin();
+  });
+  document.getElementById("quizStart")?.addEventListener("click", () => beginQuiz(false));
+  document.getElementById("quizRandom")?.addEventListener("click", () => beginQuiz(true));
+  document.getElementById("quizDiff")?.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    document.querySelectorAll("#quizDiff button").forEach((item) => item.classList.toggle("on", item === button));
+    const select = document.getElementById("quizDifficulty");
+    if (select) select.value = button.dataset.diff || "";
+  });
   document.getElementById("unhideAll")?.addEventListener("click", unhideAll);
   document.getElementById("postBill").addEventListener("click", postBill);
   document.getElementById("scoreForm").addEventListener("submit", async (event) => {
@@ -733,6 +891,10 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
       const tabs = tab.parentElement;
       const left = tab.offsetLeft - (tabs.clientWidth - tab.offsetWidth) / 2;
       tabs.scrollTo({ left: Math.max(0, left), behavior: reducedMotion ? "auto" : "smooth" });
+      if (tab.dataset.playTab === "spin") {
+        paintSpin();
+        aer?.refresh?.().then(() => paintSpin());
+      }
     });
   });
 
@@ -750,6 +912,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
   aer?.refresh?.().then((state) => {
     paintSpin();
     paintQuizSetup(state?.quizCategories);
+    paintQuizMeta();
   });
   refreshScores();
   refreshGallery();

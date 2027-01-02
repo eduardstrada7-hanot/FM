@@ -52,12 +52,14 @@ Typical honest earn rates:
 - Coin flip streak: 20 Aer plus 10 Aer per streak step, up to 1,500 Aer a day. The server flips the coin.
 - Stack the MUNY: 40 Aer per kept bill, up to 2,000 Aer a day. The server replays the tap times.
 - Achievement: 2,200 Aer once per badge
+- Site click or tap: 10 Aer for a meaningful button, link, card, tab, or form control. Hero bill-rain clicks stay on their own 100 Aer rate and do not also pay the 10 Aer click. The server batches clicks, credits at most about 4 a second, ignores repeats of the same control, and rejects auto-clicker bursts. This counts toward the 100,000 daily cap.
+- Hero token tap: 100 Aer per click that rains bills, up to 100 credited clicks and 10,000 Aer a day. This counts toward the 100,000 daily cap. The server credits at most about 3 clicks a second and ignores auto-clicker bursts.
 - Print: 180 Aer, up to 8 credited prints a day
 - Gallery post: 600 Aer, up to 3 credited posts a day
 - Daily account cap: 100,000 Aer. Daily IP cap: 150,000 Aer
 - Spin prizes and weekly bill-contest prizes bank outside the daily cap. See the spin table and the contest notes below.
 
-Repeatable play inside the cap tops out under 100,000 Aer: 20 maxed catch rounds are 72,000, and the daily challenge, quiz, prints, gallery posts, coin flips, and stacks add the rest. A dedicated honest player can approach 100,000 Aer in a long day and cannot pass the play cap, so 1,000,000 Aer from play alone takes at least 10 days.
+Repeatable play inside the cap tops out under 100,000 Aer: 20 maxed catch rounds are 72,000, hero clicks add up to 10,000, site clicks add 10 Aer each until the daily cap, and the daily challenge, quiz, prints, gallery posts, coin flips, and stacks add the rest. The Convert Aer section shows the balance, the path to the next 1,000,000 Aer = 10 FM, a calculator, the earn rates, and redemption history. A dedicated honest player can approach 100,000 Aer in a long day and cannot pass the play cap, so 1,000,000 Aer from play alone takes at least 10 days.
 
 ## Spin odds
 
@@ -135,6 +137,21 @@ Voting closes every Sunday at 8:00 PM America/New_York. `vercel.json` schedules 
 Places go to three different creators, ranked by net votes. A tie goes to the earlier post. If one creator holds more than one top bill, the next eligible bill takes the open place. Prizes are 1,000,000 Aer for first, 500,000 for second, and 200,000 for third, credited on the server outside the daily earn cap. Guest posts can sit on the wall and cannot win, because the prize needs an account.
 
 `CONTEST_ENABLED=false` pauses prize credits. An admin can also pause or resume payouts, force a close, or override a week’s winners with `ADMIN_TOKEN` on `/api/admin` and `kind: "contest"`. Each close, prize, pause, and override is written to the contest audit log.
+
+## Quiz bank
+
+Quiz answers stay on the server. The browser only receives the question text, choices, category, and a category picture. The bank is split into one shard per category under `api/_lib/quiz-shards`.
+
+Sources:
+
+- Open Trivia Database, CC BY-SA 4.0, https://opentdb.com/. Questions are decoded, checked for one correct answer, and stripped of stale or ambiguous items. The site credits Open Trivia Database.
+- Wikidata facts, CC0, https://www.wikidata.org/. Used for capitals, continents, currencies, cities, and chemical elements.
+- Original FunyMuny questions.
+- Category pictures are original FunyMuny SVG art, not scraped quiz images.
+
+`python3 scripts/build-quiz-bank.py` rebuilds the shards from those sources. A player’s recent question ids are remembered so rounds avoid repeats.
+
+Current bank: 10,224 questions. Money 243, crypto 63, animals 140, movies 640, history 591, science 942, geography 4,330, sports 215, music 563, food 64, space 102, pop culture 2,331. Of those, 5,177 came from Open Trivia Database after cleaning.
 
 ## Bills
 

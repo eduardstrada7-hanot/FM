@@ -2,6 +2,8 @@ import {
   aerReady,
   claimPrint,
   claimSpin,
+  creditHeroClicks,
+  creditSiteClicks,
   finishQuiz,
   finishRound,
   finishStackRound,
@@ -10,11 +12,13 @@ import {
   sessionState,
   startFlipRound,
   startQuiz,
+  answerQuiz,
   startRound,
   startStackRound,
 } from "./aer.js";
 import { handleAuth } from "./auth.js";
-import { faucetStatus, listPayouts, publicPayout, readPayout, redeem, reviewPayout } from "./faucet.js";
+import { faucetStatus, listPayouts, listSessionPayouts, publicPayout, readPayout, redeem, reviewPayout } from "./faucet.js";
+import { playerSession } from "./aer.js";
 import { closeDueWeeks, closeWeek, contestKilled, contestWindow, listAudit, overrideWinners, publicContest, setContestKill } from "./contest.js";
 import { listReports, reviewReport } from "./gallery.js";
 import { clientIp, readJson, send } from "./guard.js";
@@ -69,9 +73,12 @@ export async function handleAer(req, res) {
     else if (action === "round-start") send(res, 200, await startRound(req, res));
     else if (action === "round-finish") send(res, 200, await finishRound(req, res, body));
     else if (action === "quiz-start") send(res, 200, await startQuiz(req, res, body));
+    else if (action === "quiz-answer") send(res, 200, await answerQuiz(req, res, body));
     else if (action === "quiz-finish") send(res, 200, await finishQuiz(req, res, body));
     else if (action === "spin") send(res, 200, await claimSpin(req, res));
     else if (action === "print") send(res, 200, await claimPrint(req, res));
+    else if (action === "hero-click") send(res, 200, await creditHeroClicks(req, res, body));
+    else if (action === "site-click") send(res, 200, await creditSiteClicks(req, res, body));
     else if (action === "flip-start") send(res, 200, await startFlipRound(req, res));
     else if (action === "flip") send(res, 200, await playFlipRound(req, res, body));
     else if (action === "stack-start") send(res, 200, await startStackRound(req, res));
@@ -99,6 +106,15 @@ export async function handleFaucet(req, res) {
           return;
         }
         send(res, 200, { configured: redisConfigured(), payout: publicPayout(row), faucet: faucetStatus() });
+        return;
+      }
+      if (url.searchParams.get("mine") === "1" && aerReady()) {
+        const { session } = await playerSession(req, res);
+        send(res, 200, {
+          configured: redisConfigured(),
+          faucet: faucetStatus(),
+          payouts: await listSessionPayouts(session.id),
+        });
         return;
       }
       send(res, 200, { configured: redisConfigured(), faucet: faucetStatus() });

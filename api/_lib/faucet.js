@@ -240,8 +240,21 @@ export async function redeem(req, res, body) {
     note: "Queued.",
   };
   await savePayout(record);
+  await redis(["LPUSH", `fm:pay:sess:${session.id}`, record.id]);
+  await redis(["LTRIM", `fm:pay:sess:${session.id}`, "0", "19"]);
   if (idem) await redis(["SET", `fm:pay:idem:${session.id}:${idem}`, record.id, "EX", String(60 * 60 * 24 * 7)]);
   return settle(record);
+}
+
+export async function listSessionPayouts(sessionId) {
+  if (!sessionId) return [];
+  const ids = (await redis(["LRANGE", `fm:pay:sess:${sessionId}`, "0", "19"])) || [];
+  const rows = [];
+  for (const id of ids) {
+    const row = await readPayout(id);
+    if (row) rows.push(publicPayout(row));
+  }
+  return rows;
 }
 
 export async function reviewPayout(id, action) {

@@ -10,6 +10,7 @@ import { bindStaking } from "./staking.js";
 import { mountPressGame } from "./press-game.js";
 import { mountPlay } from "./play.js";
 import { mountAer } from "./aer.js";
+import { mountAerFeedback } from "./aer-feedback.js";
 import { loadLiveStats, mountRoadmap } from "./roadmap.js";
 import { mountArcade } from "./arcade.js";
 
@@ -203,7 +204,8 @@ async function boot() {
     lowPower,
   });
 
-  const aerApi = mountAer({ toast });
+  const aerFeedback = mountAerFeedback({ reducedMotion });
+  const aerApi = mountAer({ toast, feedback: aerFeedback });
   await document.fonts.ready;
   await loadGraffitiFonts();
   bindStaking({ reducedMotion });
@@ -240,6 +242,72 @@ async function boot() {
     shareHref,
   });
 
+  const heroClicks = document.getElementById("heroClicks");
+  const heroClickNote = document.getElementById("heroClickNote");
+  const heroAerLayer = document.getElementById("heroAerLayer");
+  let pendingClicks = 0;
+  let clickBatchAt = 0;
+  let clickFlush = 0;
+  let lastRainAt = { x: 0, y: 0 };
+
+  function paintHeroClicks(today = aerApi.state?.().heroClicksToday || 0, cap = aerApi.state?.().heroClicksCap || 100, note = "") {
+    if (heroClicks) heroClicks.textContent = `Clicks today: ${today}/${cap}`;
+    if (heroClickNote) {
+      const capped = today >= cap || Boolean(note);
+      heroClickNote.hidden = !capped;
+      if (capped) heroClickNote.textContent = note || "Daily click cap reached, go play for more Aer";
+    }
+  }
+
+  function floatHeroAer(text) {
+    if (!heroAerLayer) return;
+    const stage = document.getElementById("heroStage")?.getBoundingClientRect();
+    const mark = document.createElement("span");
+    mark.className = "hero-aer-float";
+    mark.textContent = text;
+    mark.style.left = `${Math.max(24, (lastRainAt.x || 0) - (stage?.left || 0))}px`;
+    mark.style.top = `${Math.max(24, (lastRainAt.y || 0) - (stage?.top || 0))}px`;
+    heroAerLayer.appendChild(mark);
+    window.setTimeout(() => mark.remove(), 900);
+  }
+
+  async function flushHeroClicks() {
+    const clicks = pendingClicks;
+    const spanMs = Date.now() - clickBatchAt;
+    pendingClicks = 0;
+    clickBatchAt = 0;
+    if (!clicks) return;
+    try {
+      const data = await aerApi.heroClick({ clicks, spanMs });
+      if (!data) return;
+      paintHeroClicks(data.heroClicksToday, data.heroClicksCap, data.note);
+      aerFeedback.sync({ ...aerApi.state?.(), ...data, configured: true });
+      if (!data.credited) aerFeedback.rejected(data.note || "No Aer for this.", data.balance);
+      else if (data.credited < clicks) aerFeedback.capped(data.note || "Some clicks earned no Aer.");
+      else if (data.note) aerFeedback.capped(data.note);
+    } catch (error) {
+      aerFeedback.rejected(error?.message || "No Aer for this.", aerApi.state?.().balance);
+      if (error?.message) floatHeroAer(error.message);
+    }
+  }
+
+  function onHeroRain(event) {
+    lastRainAt = { x: event?.clientX || 0, y: event?.clientY || 0 };
+    const state = aerApi.state?.() || {};
+    const clicksToday = state.heroClicksToday || 0;
+    const clickCap = state.heroClicksCap || 100;
+    const dailyFull = (state.earnedToday || 0) >= (state.dailyCap || 100000);
+    if (state.configured && clicksToday + pendingClicks < clickCap && !dailyFull) {
+      aerFeedback.optimistic(100, lastRainAt);
+    } else if (state.configured) {
+      aerFeedback.capped(dailyFull ? "No Aer for this. The daily Aer cap is full." : "Daily click cap reached, go play for more Aer");
+    }
+    pendingClicks += 1;
+    if (!clickBatchAt) clickBatchAt = Date.now();
+    window.clearTimeout(clickFlush);
+    clickFlush = window.setTimeout(flushHeroClicks, 420);
+  }
+
   let scene = null;
   try {
     scene = createScene({
@@ -247,10 +315,50 @@ async function boot() {
       lowPower,
       reducedMotion,
       onReady: () => document.getElementById("heroStage").classList.add("webgl-on"),
+      onRain: onHeroRain,
     });
   } catch {
     document.getElementById("heroHint").textContent = "The full $FM token image";
   }
+  aerApi.refresh?.().then((state) => paintHeroClicks(state?.heroClicksToday, state?.heroClicksCap));
+
+  let pendingSite = [];
+  let siteBatchAt = 0;
+  let siteFlush = 0;
+  function siteKey(target) {
+    const label = (target.id || target.getAttribute("href") || target.textContent || target.tagName || "click").trim().slice(0, 48);
+    return `${target.tagName}:${label}`;
+  }
+  async function flushSiteClicks() {
+    const keys = pendingSite;
+    const spanMs = Date.now() - siteBatchAt;
+    pendingSite = [];
+    siteBatchAt = 0;
+    if (!keys.length) return;
+    try {
+      const data = await aerApi.siteClick({ keys, spanMs });
+      if (!data) return;
+      aerFeedback.sync({ ...aerApi.state?.(), ...data, configured: true });
+      if (!data.credited) aerFeedback.capped(data.note || "No Aer for this.");
+      else if (data.credited < keys.length) aerFeedback.capped(data.note || "Some clicks earned no Aer.");
+    } catch (error) {
+      aerFeedback.rejected(error?.message || "No Aer for this.", aerApi.state?.().balance);
+    }
+  }
+  document.addEventListener("click", (event) => {
+    const target = event.target.closest("a, button, summary, label, [role='button'], .quiz-card, .gallery-card, .flip-card, input, select");
+    if (!target || target.closest("#heroStage") || target.id === "coinHit") return;
+    const state = aerApi.state?.() || {};
+    if (state.configured && (state.earnedToday || 0) < (state.dailyCap || 100000)) {
+      aerFeedback.optimistic(10, { x: event.clientX, y: event.clientY });
+    } else if (state.configured) {
+      aerFeedback.capped("No Aer for this. The daily Aer cap is full.");
+    }
+    pendingSite.push(siteKey(target));
+    if (!siteBatchAt) siteBatchAt = Date.now();
+    window.clearTimeout(siteFlush);
+    siteFlush = window.setTimeout(flushSiteClicks, 480);
+  }, true);
   bindPress(scene);
   bindTilt();
 

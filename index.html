@@ -43,8 +43,17 @@
         <a href="#print">Print MUNY</a>
         <a href="#play">Play</a>
         <a href="#aer">Aer</a>
+        <a href="#convert">Convert</a>
       </nav>
-      <a class="aer-chip" href="#aer" title="Aer fun points">Aer <strong id="aerBalance">—</strong></a>
+      <a class="aer-chip" href="#convert" title="Aer fun points">Aer <strong id="aerBalance">—</strong></a>
+      <div class="aer-meter" id="aerMeter" aria-live="polite">
+        <span class="aer-meter-track" aria-hidden="true"><span id="aerDailyFill"></span></span>
+        <span id="aerDailyLabel">Today 0 / 100,000</span>
+        <span class="aer-meter-track click" aria-hidden="true"><span id="aerClickFill"></span></span>
+        <span id="aerClickLabel">Clicks 0/100</span>
+      </div>
+      <p class="aer-cap-hint" id="aerCapHint" hidden></p>
+      <div class="aer-float-layer" id="aerFloatLayer" aria-hidden="true"></div>
       <a class="btn btn-small buy-link" data-buy href="https://www.solada.fun/coin/fm-2" target="_blank" rel="noopener noreferrer">Buy $FM</a>
       <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="mobileNav">Menu</button>
       <nav class="mobile-nav" id="mobileNav" hidden>
@@ -54,6 +63,7 @@
         <a href="#print">Print MUNY</a>
         <a href="#play">Play</a>
         <a href="#aer">Aer</a>
+        <a href="#convert">Convert Aer</a>
         <a href="#roadmap">Roadmap</a>
         <a href="#stickers">Stickers</a>
         <a href="#community">Community</a>
@@ -107,6 +117,9 @@
           />
           <button class="coin-hit" id="coinHit" type="button" aria-label="Spin or tap the $FM token to make it rain MUNY"></button>
           <p class="hero-caption" id="heroHint">Drag to spin the $FM token · tap to rain MUNY</p>
+          <p class="hero-clicks" id="heroClicks">Clicks today: 0/100</p>
+          <p class="hero-click-note" id="heroClickNote" hidden>Daily click cap reached, go play for more Aer</p>
+          <div class="hero-aer-layer" id="heroAerLayer" aria-hidden="true"></div>
         </div>
       </section>
 
@@ -585,26 +598,42 @@
             <div class="spin-stage" id="spinStage">
               <div class="spin-pointer" aria-hidden="true"></div>
               <div class="spin-wheel spin-wheel-3d" id="spinWheel" aria-hidden="true"></div>
+              <div class="spin-burst" id="spinBurst" hidden></div>
+              <div class="spin-jackpot" id="spinJackpot" hidden>Jackpot</div>
             </div>
             <p class="spin-reveal" id="spinReveal" hidden>Ready</p>
-            <button class="btn btn-buy" id="spinBtn" type="button">Use a free spin</button>
+            <div class="form-actions">
+              <button class="btn btn-buy" id="spinBtn" type="button">Use a free spin</button>
+              <button class="btn btn-ghost" id="spinMute" type="button" aria-pressed="false">Mute wheel</button>
+            </div>
+            <p id="spinCount">Spins left today: 1</p>
             <p id="spinResult">One free spin a day. Drag or flick the wheel.</p>
             <div id="spinOdds" class="odds-panel"></div>
           </div>
 
           <div class="panel play-panel" data-play-panel="quiz" hidden>
             <h3>Category quiz</h3>
-            <p class="fine">Twelve categories, 40 questions each. Pick one or more, choose a difficulty, and play an 8-question round. The server grades the sheet.</p>
+            <p class="fine">Pick categories, choose a difficulty, or take a random mix. Each round is 8 questions. The server keeps the answers and grades the sheet.</p>
+            <p class="fine" id="quizProgress">Daily quiz rounds load with the Aer ledger.</p>
+            <p class="quiz-flame" id="quizFlame">Streak flame: warm up with a round.</p>
             <div class="quiz-cats" id="quizCats"></div>
-            <label>Difficulty
-              <select id="quizDifficulty">
-                <option value="">Any</option>
-                <option value="easy">Easy</option>
-                <option value="medium">Medium</option>
-                <option value="hard">Hard</option>
-              </select>
-            </label>
-            <button class="btn btn-buy" id="quizStart" type="button">Start a round</button>
+            <div class="quiz-diff" id="quizDiff" role="group" aria-label="Difficulty">
+              <button type="button" data-diff="" class="on">Any</button>
+              <button type="button" data-diff="easy">Easy</button>
+              <button type="button" data-diff="medium">Medium</button>
+              <button type="button" data-diff="hard">Hard</button>
+            </div>
+            <select id="quizDifficulty" hidden>
+              <option value="">Any</option>
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+            <div class="form-actions">
+              <button class="btn btn-buy" id="quizStart" type="button">Start a round</button>
+              <button class="btn btn-ghost" id="quizRandom" type="button">Random mix</button>
+            </div>
+            <p class="fine">Trivia includes questions from the <a href="https://opentdb.com/" target="_blank" rel="noopener noreferrer">Open Trivia Database</a>, used under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Geography and science also use facts from Wikidata, which is CC0. FunyMuny originals are marked as house questions. Category pictures are original FunyMuny art.</p>
             <div id="quizBox"></div>
           </div>
 
@@ -643,8 +672,8 @@
         <div class="section-body">
           <div class="section-head">
             <p class="eyebrow">Aer ledger</p>
-            <h2>Play, earn Aer, redeem $FM</h2>
-            <p class="section-lede">Aer are fun points with no cash value. A dedicated day of real play can approach 100,000 Aer, and the daily account cap is 100,000. A full 1,000,000 Aer can redeem for 10 FM after the faucet opens. The faucet can pause.</p>
+            <h2>Play, click, earn Aer, convert to $FM</h2>
+            <p class="section-lede">Aer are fun points with no cash value. Clicks, play, and the bill maker can bank Aer, up to 100,000 a day. A full 1,000,000 Aer converts to 10 FM after the faucet opens. The faucet can pause. <a href="#convert">Open the converter</a>.</p>
           </div>
           <div class="panel" id="accountBox">
             <p class="eyebrow">Guest mode</p>
@@ -662,13 +691,7 @@
               <p class="eyebrow">Faucet</p>
               <h3>Redeem 1,000,000 Aer</h3>
               <p class="fine" id="faucetNote">Faucet opens February 2027. Aer can still be earned and banked.</p>
-              <form id="faucetForm" class="score-form" hidden>
-                <label>
-                  Cardano wallet address
-                  <input id="faucetAddress" maxlength="120" autocomplete="off" placeholder="addr_test1… on preprod" />
-                </label>
-                <button class="btn btn-buy" type="submit">Redeem 10 FM</button>
-              </form>
+              <p class="fine"><a href="#convert">Convert Aer and redeem from the converter.</a></p>
               <p class="fine" id="faucetPayout">No redeem yet.</p>
               <p class="fine">Terms: Aer are not money, not a deposit, and not a promise. Redemption is optional, limited, and subject to availability, cooldowns, review, and a kill switch. Wrong-network addresses are rejected. FunyMuny can pause the faucet. Nothing here is financial advice.</p>
             </div>
@@ -688,13 +711,71 @@
         </div>
       </section>
 
+      <section class="section puzzle" id="convert" data-puzzle>
+        <div class="puzzle-layer" aria-hidden="true"></div>
+        <div class="section-body">
+          <div class="section-head">
+            <p class="eyebrow">Convert Aer</p>
+            <h2>Play, click, earn Aer, convert to $FM</h2>
+            <p class="section-lede">Watch the printer turn Aer into a $FM bill. 1,000,000 Aer converts to 10 FM when the faucet is open. Aer have no cash value. Redemption needs an account, and the faucet can pause.</p>
+          </div>
+          <div class="convert-grid">
+            <div class="panel convert-printer" id="convertPrinter">
+              <p class="eyebrow">Balance</p>
+              <h3 id="convertBalance">Aer ledger offline</h3>
+              <div class="convert-track" aria-hidden="true"><span id="convertFill"></span></div>
+              <p class="fine" id="convertProgress">Progress to the next 1,000,000 Aer</p>
+              <div class="convert-bill" id="convertBill" aria-hidden="true">
+                <span>$FM</span>
+                <strong id="convertBillFm">0.00 FM</strong>
+              </div>
+              <label class="convert-slider">Aer to preview
+                <input id="convertRange" type="range" min="0" max="1000000" step="1000" value="0" />
+              </label>
+              <p id="convertCalc">0 Aer = 0 FM</p>
+            </div>
+            <div class="panel">
+              <p class="eyebrow">Ways to earn</p>
+              <h3>Rates and caps</h3>
+              <ul class="convert-rates" id="convertRates">
+                <li>Site click or tap: 10 Aer, inside the 100,000 daily cap</li>
+                <li>Hero bill rain: 100 Aer, up to 100 clicks and 10,000 Aer a day</li>
+                <li>Catch round: up to 3,600 Aer, 20 rounds a day</li>
+                <li>Daily challenge: 8,000 Aer once a day</li>
+                <li>Quiz: 40 Aer per correct answer, plus streak bonus, up to 4,500 Aer and 8 rounds</li>
+                <li>Coin flip: up to 1,500 Aer a day</li>
+                <li>Stack the MUNY: up to 2,000 Aer a day</li>
+                <li>Print: 180 Aer, up to 8 a day</li>
+                <li>Gallery post: 600 Aer, up to 3 a day</li>
+                <li>Achievement: 2,200 Aer once per badge</li>
+                <li>Spin and weekly contest prizes bank outside the daily cap</li>
+              </ul>
+            </div>
+            <div class="panel">
+              <p class="eyebrow">Redeem</p>
+              <h3>1,000,000 Aer = 10 FM</h3>
+              <p class="fine" id="convertFaucetNote">Faucet opens February 2027. Sign in to redeem. Guests can still earn and bank Aer.</p>
+              <form id="faucetForm" class="score-form" hidden>
+                <label>
+                  Cardano wallet address
+                  <input id="faucetAddress" maxlength="120" autocomplete="off" placeholder="addr_test1… on preprod" />
+                </label>
+                <button class="btn btn-buy" type="submit">Redeem 10 FM</button>
+              </form>
+              <ol class="score-list" id="convertHistory"><li>No redemptions yet.</li></ol>
+              <p class="fine">Rules: Aer are not money, not a deposit, and not a promise. Redemption is optional, limited, and subject to availability, cooldowns, review, and a kill switch. FunyMuny can pause the faucet. Nothing here is financial advice.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="section puzzle" id="roadmap" data-puzzle>
         <div class="puzzle-layer" aria-hidden="true"></div>
         <div class="section-body">
           <div class="section-head">
             <p class="eyebrow">Roadmap</p>
             <h2>Milestones, not money promises</h2>
-            <p class="section-lede">FunyMuny, the engagement coin: play, earn Aer, redeem $FM. Coffee, a lockbox, and zero price talk. Details can still change.</p>
+            <p class="section-lede">FunyMuny, the engagement coin: play, click, earn Aer, convert to $FM. Coffee, a lockbox, and zero price talk. Details can still change.</p>
           </div>
           <div class="road-progress" aria-hidden="true"><span id="roadmapProgress"></span></div>
           <p class="fine" id="roadmapProgressLabel">Roadmap progress</p>

@@ -308,6 +308,7 @@ h3 { font-size: 1.35rem; }
 .hero-stage {
   position: relative;
   min-height: 520px;
+  padding-bottom: 78px;
   overflow: hidden;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent),
@@ -322,18 +323,45 @@ h3 { font-size: 1.35rem; }
 .hero-stage.webgl-on .hero-fallback { display: none; }
 .coin-hit {
   position: absolute;
-  inset: 8% 12% 16%;
+  inset: 8% 12% 22%;
   border: 0;
   background: transparent;
   cursor: grab;
   z-index: 2;
 }
 .coin-hit:active { cursor: grabbing; }
+.hero-clicks, .hero-click-note {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 8px;
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  z-index: 3;
+  pointer-events: none;
+}
+.hero-click-note { bottom: 28px; color: #ffe66d; }
+.hero-aer-layer { position: absolute; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+.hero-aer-float {
+  position: absolute;
+  transform: translate(-50%, -120%);
+  color: #ffe66d;
+  font-weight: 800;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+  animation: hero-aer-rise 0.9s ease-out forwards;
+}
+@keyframes hero-aer-rise {
+  from { opacity: 1; transform: translate(-50%, -80%); }
+  to { opacity: 0; transform: translate(-50%, -180%); }
+}
 .hero-caption {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 16px;
+  bottom: 36px;
   text-align: center;
   color: var(--muted);
   font-family: var(--mono);
@@ -634,6 +662,7 @@ h3 { font-size: 1.35rem; }
   padding: 12px 14px;
 }
 .wizard-nav { flex-wrap: wrap; }
+.wizard-step { scroll-margin-top: 108px; }
 .contest-winners, .contest-archive { display: grid; gap: 10px; margin-top: 10px; }
 .contest-card { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: center; }
 .contest-card img { width: 92px; height: auto; border-radius: 10px; }
@@ -1027,11 +1056,75 @@ body.reduced-motion .scanlines { display: none; }
   border-radius: 50%;
   transform-style: preserve-3d;
   box-shadow:
-    0 14px 0 #8a6a12,
-    0 20px 22px rgba(0, 0, 0, 0.45),
+    0 18px 0 #6d5310,
+    0 28px 28px rgba(0, 0, 0, 0.5),
     inset 0 0 0 10px #ffe66d,
     inset 0 0 0 16px #3a2a08;
+  background: radial-gradient(circle at 35% 28%, rgba(255,255,255,0.35), transparent 36%);
 }
+.spin-wheel-3d canvas { width: 100%; height: 100%; border-radius: 50%; }
+.spin-stage.tick .spin-pointer { transform: translateX(-50%) rotate(-12deg); }
+.spin-burst { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.spin-burst span {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffe66d;
+  animation: spin-burst 1.1s ease-out forwards;
+  transform: rotate(calc(var(--i) * 22deg)) translateY(-20px);
+}
+.spin-burst.jackpot span { background: #ff4fd8; width: 10px; height: 10px; }
+@keyframes spin-burst {
+  to { transform: rotate(calc(var(--i) * 22deg)) translateY(-120px); opacity: 0; }
+}
+.quiz-flame { color: #ffb15a; font-weight: 800; }
+.quiz-cats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.quiz-card {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  text-align: left;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(255,255,255,0.03);
+  color: var(--ink);
+  cursor: pointer;
+}
+.quiz-card { opacity: 0.55; }
+.quiz-card.on { opacity: 1; border-color: #ffe66d; box-shadow: 0 0 0 1px rgba(255, 230, 109, 0.45); transform: translateY(-2px); }
+.quiz-card.on::after { content: "Selected"; color: #ffe66d; font-size: 0.72rem; font-weight: 800; }
+.quiz-card svg { width: 36px; height: 36px; }
+.quiz-diff { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.quiz-diff button, .quiz-card { transition: transform 0.16s ease, border-color 0.16s ease; }
+.quiz-diff button {
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.quiz-diff button.on { background: var(--ink); color: #140c24; }
+.quiz-timer {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  margin: 8px 0;
+  background: conic-gradient(#3cf0ff var(--timer, 100%), rgba(255,255,255,0.08) 0);
+}
+.quiz-timer span { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #100c28; font-family: var(--mono); }
+.quiz-card-play { animation: quiz-in 0.28s ease; }
+.quiz-choices button.right { background: rgba(182, 255, 74, 0.22); border-color: #b6ff4a; }
+.quiz-choices button.wrong { animation: quiz-shake 0.32s ease; border-color: #ff8a3c; }
+@keyframes quiz-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes quiz-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.quiz-share-card { margin-top: 12px; border-radius: 16px; overflow: hidden; }
 .spin-num {
   position: absolute;
   left: 50%;
@@ -1056,7 +1149,7 @@ body.reduced-motion .scanlines { display: none; }
   to { transform: scale(1); opacity: 1; }
 }
 .odds-panel, .quiz-cats { margin-top: 12px; }
-.quiz-cats { display: flex; flex-wrap: wrap; gap: 8px; }
+.quiz-cats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .quiz-cats .chip { display: inline-flex; gap: 6px; align-items: center; }
 .coin-face {
   margin: 12px 0;
@@ -1130,7 +1223,10 @@ body.reduced-motion .scanlines { display: none; }
   .nav { gap: 8px; padding: 10px 12px; }
   .nav .btn-small { margin-left: 0; white-space: nowrap; padding: 7px 9px; font-size: 0.78rem; }
   .brand span { font-size: 0.95rem; }
-  .aer-chip { margin-left: auto; padding: 6px 8px; font-size: 0.78rem; }
+  .aer-chip { margin-left: auto; padding: 6px 8px; font-size: 0.78rem; max-width: 34vw; overflow: hidden; }
+  .nav-toggle { order: 3; flex: 0 0 auto; }
+  .quiz-cats { grid-template-columns: repeat(2, 1fr); }
+  .aer-meter { order: 8; width: 100%; flex: 1 0 100%; }
   .hero, .lore-grid, .steps, .road, .world-layout, .grad, .printer-layout, .sticker-grid, .community-grid, .gallery-grid, .trophy-case, .aer-grid {
     grid-template-columns: 1fr;
   }
@@ -1176,6 +1272,7 @@ body.reduced-motion .scanlines { display: none; }
   .bill-stage canvas { max-height: 22vh; object-fit: contain; background: #12081c; }
   #print .printer-form { padding-bottom: 168px; }
   #print .wizard-step, #print .wizard-nav, #print .chips, #print .btn, #print label, #print input, #print select, #print #photoCropCanvas, #print #photoRotate, #print #photoReset, #print #downloadBill, #print #postBillMaker, #print #shareBill { scroll-margin-bottom: 168px; scroll-margin-top: 292px; }
+  #print form { padding-bottom: 120px; }
   #print { padding-bottom: 168px; }
   .contest-panel, .gallery-card, #contestArchive { scroll-margin-bottom: 140px; }
   .contest-panel { padding-bottom: 28px; }
@@ -1189,6 +1286,103 @@ body.reduced-motion .scanlines { display: none; }
   .toast.show { transform: translateX(-50%) translateY(0); }
   .footer { padding-bottom: 120px; }
   .cursor-glow { display: none; }
+}
+
+@media (max-width: 430px) {
+  .brand span { display: none; }
+  .nav .btn-small { padding: 7px 8px; }
+}
+
+.nav { flex-wrap: wrap; }
+.aer-chip.aer-tick { animation: aer-chip-tick 0.45s ease; }
+@keyframes aer-chip-tick {
+  40% { transform: scale(1.08); box-shadow: 0 0 0 3px rgba(255, 230, 109, 0.35); }
+}
+.aer-meter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+.aer-meter-track {
+  display: inline-block;
+  width: 54px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.08);
+  overflow: hidden;
+}
+.aer-meter-track span { display: block; height: 100%; width: 0; background: #ffe66d; }
+.aer-meter-track.click span { background: #3cf0ff; }
+.aer-cap-hint {
+  position: fixed;
+  left: 50%;
+  top: 72px;
+  z-index: 30;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(20, 12, 36, 0.92);
+  color: #ffe66d;
+  font-size: 0.78rem;
+}
+.aer-float-layer { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+.aer-float {
+  position: fixed;
+  transform: translate(-50%, -120%);
+  color: #ffe66d;
+  font-weight: 800;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.55);
+  animation: hero-aer-rise 1s ease-out forwards;
+}
+.aer-float.miss { color: #ffb15a; font-size: 0.82rem; }
+.quiz-card img, .quiz-qhead img { width: 48px; height: 48px; border-radius: 12px; }
+.quiz-qhead { display: flex; gap: 10px; align-items: center; }
+.quiz-choices button.burst { animation: quiz-burst 0.4s ease; }
+.quiz-start-pop { animation: spin-pop 0.4s ease; }
+@keyframes quiz-burst {
+  40% { transform: scale(1.04); box-shadow: 0 0 0 4px rgba(182, 255, 74, 0.35); }
+}
+.spin-reveal.big { font-size: 1.8rem; }
+.spin-reveal.jackpot { font-size: 2.2rem; color: #ffe66d; }
+.spin-jackpot {
+  position: absolute;
+  inset: 30% 10% auto;
+  z-index: 3;
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 800;
+  color: #ffe66d;
+  text-shadow: 0 0 18px rgba(255, 79, 216, 0.8);
+}
+.spin-jackpot.pop { animation: spin-pop 0.5s ease; }
+#spinCanvas { width: 100%; height: 100%; display: block; }
+.convert-grid { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 16px; }
+.convert-track { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 10px 0; }
+.convert-track span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #3cf0ff, #ffe66d); }
+.convert-bill {
+  margin: 14px 0;
+  min-height: 92px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #1d4d38, #b6ff4a);
+  color: #102016;
+  font-weight: 800;
+  animation: convert-print 2.8s ease-in-out infinite;
+}
+.convert-slider { display: grid; gap: 6px; }
+.convert-rates { margin: 0; padding-left: 18px; color: var(--muted); }
+.convert-rates li { margin: 6px 0; }
+@keyframes convert-print {
+  50% { transform: translateY(-4px); }
+}
+@media (max-width: 860px) {
+  .convert-grid { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

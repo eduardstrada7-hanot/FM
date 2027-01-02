@@ -3,7 +3,7 @@ import { ensurePlayer } from "./auth.js";
 import { finishStack, guardGame, playFlip, startFlip, startStack } from "./games.js";
 import { clientIp, scoreLooksReal } from "./guard.js";
 import { challengeFor, dateAllowed, yesterday } from "./daily.js";
-import { CATEGORIES, dealQuiz, gradeAnswer, publicQuestion } from "./quiz.js";
+import { CATEGORIES, dealQuiz, gradeAnswer, publicQuestion, questionById } from "./quiz.js";
 import { LIMITS, RATES, roundAer } from "./rates.js";
 import { pickSpinPrize, publicSpinOdds } from "./spin-odds.js";
 import { claimOnce, rateLimit, readJson, redis, redisConfigured, withLock, writeJson } from "./redis.js";
@@ -85,6 +85,9 @@ function blankSession(id, ip) {
     quizEarnedToday: 0,
     flipEarnedToday: 0,
     stackEarnedToday: 0,
+    heroClicksToday: 0,
+    heroClickEarnedToday: 0,
+    siteClicksToday: 0,
     spinsUsed: 0,
     extraSpins: 0,
     caught: 0,
@@ -114,6 +117,9 @@ function rollDay(session) {
     session.quizEarnedToday = 0;
     session.flipEarnedToday = 0;
     session.stackEarnedToday = 0;
+    session.heroClicksToday = 0;
+    session.heroClickEarnedToday = 0;
+    session.siteClicksToday = 0;
     session.spinsUsed = 0;
     session.extraSpins = 0;
   }
@@ -230,6 +236,9 @@ export async function mergeSession(guestId, accountId) {
       account.quizEarnedToday = (account.quizEarnedToday || 0) + (guest.quizEarnedToday || 0);
       account.flipEarnedToday = (account.flipEarnedToday || 0) + (guest.flipEarnedToday || 0);
       account.stackEarnedToday = (account.stackEarnedToday || 0) + (guest.stackEarnedToday || 0);
+      account.heroClicksToday = Math.min(RATES.heroClicksPerDay, (account.heroClicksToday || 0) + (guest.heroClicksToday || 0));
+      account.heroClickEarnedToday = (account.heroClickEarnedToday || 0) + (guest.heroClickEarnedToday || 0);
+      account.siteClicksToday = (account.siteClicksToday || 0) + (guest.siteClicksToday || 0);
     }
     account.caught = (account.caught || 0) + (guest.caught || 0);
     account.printed = (account.printed || 0) + (guest.printed || 0);
@@ -258,9 +267,18 @@ export async function sessionState(req, res) {
     createdAt: session.createdAt,
     earnedToday: session.earnedToday,
     dailyCap: RATES.dailyCap,
+    heroClicksToday: session.heroClicksToday || 0,
+    heroClicksCap: RATES.heroClicksPerDay,
+    heroClickAer: RATES.heroClick,
+    siteClickAer: RATES.siteClick,
+    siteClicksToday: session.siteClicksToday || 0,
     spinsLeft,
+    spinsUsed: session.spinsUsed || 0,
     spinOdds: publicSpinOdds(),
     quizCategories: CATEGORIES,
+    quizRoundsToday: session.quizRoundsToday || 0,
+    quizRoundsCap: RATES.quizRoundsPerDay,
+    quizStreak: session.quizStreak || 0,
     history: await readHistory(session.id),
     badges: session.badges,
     redeemable: Math.floor(session.balance / 1_000_000),
@@ -401,6 +419,40 @@ export async function startQuiz(req, res, body) {
   return { quizId, questions: dealt.map(publicQuestion), categories: CATEGORIES };
 }
 
+export async function answerQuiz(req, res, body) {
+  const { session } = await playerSession(req, res);
+  const quiz = await readJson(`fm:aer:quiz:${body.quizId}`);
+  if (!quiz || quiz.used || quiz.sessionId !== session.id) {
+    const error = new Error("That quiz sheet is closed.");
+    error.status = 400;
+    throw error;
+  }
+  const index = Math.floor(Number(body.index));
+  const choice = Math.floor(Number(body.choice));
+  const answers = Array.isArray(quiz.answers) ? quiz.answers : [];
+  if (index !== answers.length || index < 0 || index >= quiz.ids.length) {
+    const error = new Error("Answer the questions in order.");
+    error.status = 400;
+    throw error;
+  }
+  const item = questionById(quiz.ids[index]);
+  const timedOut = choice === -1;
+  if (!item || (!timedOut && (choice < 0 || choice >= item.choices.length))) {
+    const error = new Error("Pick one answer.");
+    error.status = 400;
+    throw error;
+  }
+  answers.push(timedOut ? -1 : choice);
+  quiz.answers = answers;
+  await writeJson(`fm:aer:quiz:${quiz.quizId}`, quiz, 60 * 30);
+  return {
+    correct: !timedOut && choice === item.answer,
+    answer: item.answer,
+    correctText: item.choices[item.answer],
+    fact: item.fact || `The right answer is ${item.choices[item.answer]}.`,
+  };
+}
+
 export async function finishQuiz(req, res, body) {
   const ip = clientIp(req);
   const { session } = await playerSession(req, res);
@@ -410,7 +462,8 @@ export async function finishQuiz(req, res, body) {
     error.status = 400;
     throw error;
   }
-  const answers = Array.isArray(body.answers) ? body.answers : [];
+  const stored = Array.isArray(quiz.answers) ? quiz.answers : [];
+  const answers = stored.length === quiz.ids.length ? stored : (Array.isArray(body.answers) ? body.answers : []);
   if (answers.length !== quiz.ids.length) {
     const error = new Error("Send every quiz answer.");
     error.status = 400;
@@ -450,7 +503,8 @@ export async function finishQuiz(req, res, body) {
   quiz.used = true;
   await writeJson(`fm:aer:quiz:${body.quizId}`, quiz, 60 * 30);
   session.quizRoundsToday = (session.quizRoundsToday || 0) + 1;
-  session.quizSeen = [...new Set([...(session.quizSeen || []), ...quiz.ids])].slice(-400);
+  session.quizStreak = bestStreak;
+  session.quizSeen = [...new Set([...(session.quizSeen || []), ...quiz.ids])].slice(-2500);
   session.quizDay = session.day;
   const room = Math.max(0, RATES.quizDailyCap - (session.quizEarnedToday || 0));
   const want = Math.min(raw, room);
@@ -489,6 +543,156 @@ export async function claimSpin(req, res) {
     balance: session.balance,
     spinsLeft: Math.max(0, allowed - session.spinsUsed),
     odds: publicSpinOdds(),
+  };
+}
+
+export async function creditHeroClicks(req, res, body) {
+  const ip = clientIp(req);
+  const clicks = Math.floor(Number(body.clicks) || 0);
+  const spanMs = Math.max(0, Math.floor(Number(body.spanMs) || 0));
+  if (clicks < 1 || clicks > 6) {
+    const error = new Error("That click burst was ignored.");
+    error.status = 429;
+    throw error;
+  }
+  if (clicks >= 3 && spanMs < (clicks - 1) * 220) {
+    const error = new Error("That click burst was ignored.");
+    error.status = 429;
+    throw error;
+  }
+  if (!(await rateLimit(`fm:rl:aer:hero:${ip}`, 180, 60))) {
+    const error = new Error("Easy on the token. Try again in a moment.");
+    error.status = 429;
+    throw error;
+  }
+  const { session } = await playerSession(req, res);
+  if (!(await rateLimit(`fm:rl:aer:hero:sess:${session.id}`, 180, 60))) {
+    const error = new Error("Easy on the token. Try again in a moment.");
+    error.status = 429;
+    throw error;
+  }
+  const stampKey = `fm:aer:hero:${session.id}`;
+  const now = Date.now();
+  const recent = ((await redis(["LRANGE", stampKey, "0", "8"])) || [])
+    .map((value) => Number(value))
+    .filter((value) => now - value < 1000);
+  const rateRoom = Math.max(0, 3 - recent.length);
+  const dayRoom = Math.max(0, RATES.heroClicksPerDay - (session.heroClicksToday || 0));
+  const clickRoom = Math.max(0, RATES.heroClickDailyCap - (session.heroClickEarnedToday || 0));
+  const allowed = Math.min(clicks, rateRoom, dayRoom, Math.floor(clickRoom / RATES.heroClick));
+  if (clicks > rateRoom + 1) {
+    const error = new Error("That click burst was ignored.");
+    error.status = 429;
+    throw error;
+  }
+  if (!allowed) {
+    const capped = dayRoom <= 0 || clickRoom < RATES.heroClick;
+    return {
+      gained: 0,
+      credited: 0,
+      capped,
+      heroClicksToday: session.heroClicksToday || 0,
+      heroClicksCap: RATES.heroClicksPerDay,
+      balance: session.balance,
+      note: capped ? "Daily click cap reached, go play for more Aer" : "",
+    };
+  }
+  const gained = await credit(session, allowed * RATES.heroClick, "Hero token click", ip);
+  const credited = Math.floor(gained / RATES.heroClick);
+  session.heroClicksToday = (session.heroClicksToday || 0) + credited;
+  session.heroClickEarnedToday = (session.heroClickEarnedToday || 0) + credited * RATES.heroClick;
+  await saveSession(session);
+  for (let i = 0; i < credited; i += 1) {
+    await redis(["LPUSH", stampKey, String(now)]);
+  }
+  await redis(["LTRIM", stampKey, "0", "8"]);
+  await redis(["EXPIRE", stampKey, "4"]);
+  const capped = (session.heroClicksToday || 0) >= RATES.heroClicksPerDay || gained < allowed * RATES.heroClick;
+  return {
+    gained,
+    credited,
+    capped,
+    heroClicksToday: session.heroClicksToday || 0,
+    heroClicksCap: RATES.heroClicksPerDay,
+    balance: session.balance,
+    note: capped ? "Daily click cap reached, go play for more Aer" : "",
+  };
+}
+
+export async function creditSiteClicks(req, res, body) {
+  const ip = clientIp(req);
+  const keys = Array.isArray(body.keys) ? body.keys.map((key) => String(key || "").slice(0, 80)).filter(Boolean) : [];
+  const spanMs = Math.max(0, Math.floor(Number(body.spanMs) || 0));
+  if (!keys.length || keys.length > 6) {
+    const error = new Error("That click burst was ignored.");
+    error.status = 429;
+    throw error;
+  }
+  if (keys.length >= 3 && spanMs < (keys.length - 1) * 180) {
+    const error = new Error("That click burst was ignored.");
+    error.status = 429;
+    throw error;
+  }
+  if (!(await rateLimit(`fm:rl:aer:site:${ip}`, 240, 60))) {
+    const error = new Error("Easy on the clicks. Try again in a moment.");
+    error.status = 429;
+    throw error;
+  }
+  const { session } = await playerSession(req, res);
+  if (!(await rateLimit(`fm:rl:aer:site:sess:${session.id}`, 240, 60))) {
+    const error = new Error("This ledger already sent enough clicks.");
+    error.status = 429;
+    throw error;
+  }
+  const stampKey = `fm:aer:site:${session.id}`;
+  const seenKey = `fm:aer:sitekeys:${session.id}`;
+  const now = Date.now();
+  const recent = ((await redis(["LRANGE", stampKey, "0", "12"])) || [])
+    .map((value) => Number(value))
+    .filter((value) => now - value < 1000);
+  const recentKeys = new Set(((await redis(["LRANGE", seenKey, "0", "20"])) || []).map(String));
+  const unique = [];
+  for (const key of keys) {
+    if (recentKeys.has(key) || unique.includes(key)) continue;
+    unique.push(key);
+  }
+  const rateRoom = Math.max(0, 4 - recent.length);
+  const allowedKeys = unique.slice(0, rateRoom);
+  if (!allowedKeys.length) {
+    const capped = (session.earnedToday || 0) >= RATES.dailyCap;
+    return {
+      gained: 0,
+      credited: 0,
+      capped,
+      balance: session.balance,
+      earnedToday: session.earnedToday || 0,
+      dailyCap: RATES.dailyCap,
+      note: capped ? "No Aer for this. The daily Aer cap is full." : "",
+    };
+  }
+  const gained = await credit(session, allowedKeys.length * RATES.siteClick, "Site click", ip);
+  const credited = Math.floor(gained / RATES.siteClick);
+  session.siteClicksToday = (session.siteClicksToday || 0) + credited;
+  await saveSession(session);
+  for (let i = 0; i < credited; i += 1) {
+    await redis(["LPUSH", stampKey, String(now)]);
+    await redis(["LPUSH", seenKey, allowedKeys[i]]);
+  }
+  await redis(["LTRIM", stampKey, "0", "12"]);
+  await redis(["EXPIRE", stampKey, "4"]);
+  await redis(["LTRIM", seenKey, "0", "20"]);
+  await redis(["EXPIRE", seenKey, "3"]);
+  const capped = gained < allowedKeys.length * RATES.siteClick || (session.earnedToday || 0) >= RATES.dailyCap;
+  return {
+    gained,
+    credited,
+    capped,
+    balance: session.balance,
+    earnedToday: session.earnedToday || 0,
+    dailyCap: RATES.dailyCap,
+    heroClicksToday: session.heroClicksToday || 0,
+    heroClicksCap: RATES.heroClicksPerDay,
+    note: capped ? "No Aer for this. The daily Aer cap is full." : "",
   };
 }
 
