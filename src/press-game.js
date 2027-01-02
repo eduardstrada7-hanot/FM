@@ -27,7 +27,7 @@ function rand(min, max) {
   return min + Math.random() * (max - min);
 }
 
-export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRound }) {
+export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRound, onRoundStart }) {
   const root = document.getElementById("pressGame");
   const canvas = document.getElementById("pressCanvas");
   const stage = document.getElementById("pressStage");
@@ -557,6 +557,7 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
     phase = "countdown";
     countdown = reducedMotion ? 1.2 : 3;
     spawnWait = 0.2;
+    onRoundStart?.();
     startEl.hidden = true;
     overEl.hidden = true;
     countEl.hidden = false;
@@ -579,7 +580,7 @@ export function mountPressGame({ logo, reducedMotion, shareHref, onCatch, onRoun
       writeBest(best);
     }
     paintHud();
-    finalEl.textContent = `You caught ${caught} bills for ${score} fun points. Best combo x${Math.min(5, 1 + Math.floor(bestCombo / 3))}. Best in this browser: ${best}. Still not legal tender, and still no token payout.`;
+    finalEl.textContent = `You caught ${caught} bills for ${score} fun points. Best combo x${Math.min(5, 1 + Math.floor(bestCombo / 3))}. Best in this browser: ${best}. Aer are fun points with no cash value.`;
     const text = `I caught ${score} MUNY in the FunyMuny press game. Funny money, serious mission.`;
     shareEl.href = shareHref(text);
     overEl.hidden = false;

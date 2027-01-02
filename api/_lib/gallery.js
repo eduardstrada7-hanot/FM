@@ -1,3 +1,4 @@
+import { creditGalleryPost } from "./aer.js";
 import { cleanNickname, cleanText, clientIp, hasProfanity, readJson, send } from "./guard.js";
 import { rateLimit, redis, redisConfigured } from "./redis.js";
 
@@ -143,7 +144,8 @@ export async function handleGallery(req, res) {
     await redis(["EXPIRE", `fm:bill:${id}`, String(60 * 60 * 24 * 45)]);
     await redis(["LPUSH", "fm:gallery", id]);
     await redis(["LTRIM", "fm:gallery", "0", "39"]);
-    send(res, 200, { configured: true, bill: { id, nickname, likes: 0, thumb, settings, at: bill.at } });
+    const aer = await creditGalleryPost(body.sessionId, ip);
+    send(res, 200, { configured: true, aer, bill: { id, nickname, likes: 0, thumb, settings, at: bill.at } });
   } catch (error) {
     const tooLarge = error?.message === "too-large";
     send(res, tooLarge ? 413 : 503, { error: tooLarge ? "That bill file is too big for the wall." : "The gallery printer jammed." });

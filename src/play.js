@@ -192,7 +192,7 @@ async function api(path, options) {
   return data;
 }
 
-export function mountPlay({ bill, toast, shareHref, reducedMotion }) {
+export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
   const root = document.getElementById("play");
   if (!root || !bill) return;
 
@@ -437,7 +437,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion }) {
       await api("/api/gallery", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nickname: nick, settings, thumb, clientId: clientId() }),
+        body: JSON.stringify({ nickname: nick, settings, thumb, clientId: clientId(), sessionId: aer?.sessionId?.() || "" }),
       });
       toast("Bill posted to the wall.");
     } catch (error) {
@@ -453,6 +453,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion }) {
     saveStats(current);
     award("post");
     refreshGallery();
+    aer?.refresh?.();
   }
 
   function paintSpin() {
@@ -469,13 +470,15 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion }) {
     }
   }
 
-  function spin() {
+  async function spin() {
     const today = localDate();
     const saved = readJson(SPIN_KEY, {});
     if (saved.date === today) return;
-    const prize = SPIN_PRIZES[Math.floor(Math.random() * SPIN_PRIZES.length)];
+    let prize = SPIN_PRIZES[Math.floor(Math.random() * SPIN_PRIZES.length)];
+    const remote = await aer?.spin?.();
+    if (remote?.prize) prize = remote.prize;
     const wheel = document.getElementById("spinWheel");
-    const index = SPIN_PRIZES.indexOf(prize);
+    const index = Math.max(0, SPIN_PRIZES.findIndex((item) => item.id === prize.id));
     const slice = 360 / SPIN_PRIZES.length;
     const turn = 360 * 5 - (index * slice + slice / 2);
     if (!reducedMotion) wheel.style.transform = `rotate(${turn}deg)`;
@@ -490,31 +493,51 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion }) {
     else window.setTimeout(finish, 1800);
   }
 
+  let quizAnswers = [];
+  let serverQuiz = null;
+
+  async function beginQuiz() {
+    quizIndex = 0;
+    quizScore = 0;
+    quizAnswers = [];
+    serverQuiz = (await aer?.startQuiz?.()) || null;
+    paintQuiz();
+  }
+
   function paintQuiz() {
     const box = document.getElementById("quizBox");
-    if (quizIndex >= QUIZ.length) {
-      const result = [...RESULTS].reverse().find((item) => quizScore >= item.min) || RESULTS[0];
-      box.innerHTML = `
-        <p class="eyebrow">Your type</p>
-        <h3>${result.title}</h3>
-        <p>${result.line}</p>
-        <p class="fine">You got ${quizScore} of ${QUIZ.length}. This is a joke quiz, not financial advice.</p>
-        <div class="form-actions">
-          <a class="btn btn-buy" id="quizShare" target="_blank" rel="noopener noreferrer" href="${shareHref(`I got ${result.title} on the FunyMuny quiz. Funny money, serious mission.`)}">Share on X</a>
-          <button class="btn btn-ghost" id="quizAgain" type="button">Try again</button>
-        </div>
-      `;
-      document.getElementById("quizAgain").addEventListener("click", () => {
-        quizIndex = 0;
-        quizScore = 0;
-        paintQuiz();
-      });
-      award("quiz");
+    const questions = serverQuiz || QUIZ;
+    if (quizIndex >= questions.length) {
+      const showResult = (score) => {
+        const result = [...RESULTS].reverse().find((item) => score >= item.min) || RESULTS[0];
+        box.innerHTML = `
+          <p class="eyebrow">Your type</p>
+          <h3>${result.title}</h3>
+          <p>${result.line}</p>
+          <p class="fine">You got ${score} of ${questions.length}. This is a joke quiz, not financial advice.</p>
+          <div class="form-actions">
+            <a class="btn btn-buy" id="quizShare" target="_blank" rel="noopener noreferrer" href="${shareHref(`I got ${result.title} on the FunyMuny quiz. Funny money, serious mission.`)}">Share on X</a>
+            <button class="btn btn-ghost" id="quizAgain" type="button">Try again</button>
+          </div>
+        `;
+        document.getElementById("quizAgain").addEventListener("click", () => {
+          beginQuiz();
+        });
+        award("quiz");
+      };
+      if (serverQuiz) {
+        box.innerHTML = `<p class="fine">Checking the joke sheet…</p>`;
+        aer?.finishQuiz?.(quizAnswers).then((graded) => {
+          showResult(Number.isFinite(graded?.score) ? graded.score : quizScore);
+        });
+      } else {
+        showResult(quizScore);
+      }
       return;
     }
-    const item = QUIZ[quizIndex];
+    const item = questions[quizIndex];
     box.innerHTML = `
-      <p class="fine">Question ${quizIndex + 1} of ${QUIZ.length}</p>
+      <p class="fine">Question ${quizIndex + 1} of ${questions.length}</p>
       <h3>${item.q}</h3>
       <div class="quiz-choices">
         ${item.choices.map((choice, index) => `<button type="button" data-choice="${index}">${choice}</button>`).join("")}
@@ -522,7 +545,9 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion }) {
     `;
     box.querySelectorAll("[data-choice]").forEach((button) => {
       button.addEventListener("click", () => {
-        if (Number(button.dataset.choice) === item.answer) quizScore += 1;
+        const choice = Number(button.dataset.choice);
+        quizAnswers.push(choice);
+        if (!serverQuiz && choice === item.answer) quizScore += 1;
         quizIndex += 1;
         paintQuiz();
       });
@@ -591,7 +616,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion }) {
 
   paintDaily();
   paintSpin();
-  paintQuiz();
+  beginQuiz();
   paintTrophies();
   refreshScores();
   refreshGallery();
@@ -603,6 +628,10 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion }) {
       current.printed += 1;
       saveStats(current);
       checkBadges();
+      aer?.print?.();
+    },
+    onRoundStart() {
+      aer?.startRound?.();
     },
     onCatch(event) {
       const current = stats();
@@ -623,6 +652,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion }) {
       noteDaily({ score: round.score, combo: round.combo });
       document.getElementById("scoreHint").textContent = `Last round: ${round.score} fun points. Sign the sheet if you want.`;
       refreshScores();
+      aer?.finishRound?.({ ...round, localDate: localDate() });
     },
   };
 }

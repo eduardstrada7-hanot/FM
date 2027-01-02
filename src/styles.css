@@ -121,8 +121,36 @@ a { color: var(--cyan); }
 .brand img { width: 40px; height: 40px; border-radius: 10px; }
 .brand em { font-style: normal; color: var(--cyan); }
 .nav-links { display: flex; gap: 16px; margin-left: auto; }
+.aer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 7px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+.nav-links + .aer-chip { margin-left: 0; }
+.aer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+#aer { scroll-margin-top: 84px; }
 .nav-links a, .mobile-nav a { color: var(--ink); text-decoration: none; }
 .nav-toggle, .mobile-nav { display: none; }
+.nav-toggle {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
 .mobile-nav[hidden] { display: none !important; }
 .mobile-nav {
   position: absolute;
@@ -782,7 +810,9 @@ fieldset { border: 0; margin: 0; padding: 0; }
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-.puzzle { position: relative; }
+.puzzle { position: relative; overflow: hidden; }
+.section-body { position: relative; z-index: 2; }
+#aer .panel { background: rgba(14, 10, 34, 0.94); }
 .puzzle-layer {
   position: absolute;
   inset: 0;
@@ -861,6 +891,7 @@ body.reduced-motion .scanlines { display: none; }
   background: rgba(0, 0, 0, 0.22);
 }
 .score-form, .play-panel label { display: grid; gap: 8px; margin-top: 12px; }
+.score-form input,
 .play-panel input {
   width: 100%;
   border-radius: 14px;
@@ -937,10 +968,15 @@ body.reduced-motion .scanlines { display: none; }
   .nav-links { display: none; }
   .nav-toggle { display: inline-flex; }
   .mobile-nav:not([hidden]) { display: flex; }
-  .nav .btn-small { margin-left: auto; }
-  .hero, .lore-grid, .steps, .road, .world-layout, .grad, .printer-layout, .sticker-grid, .community-grid, .gallery-grid, .trophy-case {
+  .nav { gap: 8px; padding: 10px 12px; }
+  .nav .btn-small { margin-left: 0; white-space: nowrap; padding: 7px 9px; font-size: 0.78rem; }
+  .brand span { font-size: 0.95rem; }
+  .aer-chip { margin-left: auto; padding: 6px 8px; font-size: 0.78rem; }
+  .hero, .lore-grid, .steps, .road, .world-layout, .grad, .printer-layout, .sticker-grid, .community-grid, .gallery-grid, .trophy-case, .aer-grid {
     grid-template-columns: 1fr;
   }
+  #aer { padding-bottom: 140px; }
+  #faucetForm, #faucetForm .btn, #faucetAddress, #faucetPayout { scroll-margin-bottom: 140px; }
   .play-tabs {
     flex-wrap: nowrap;
     overflow-x: auto;

@@ -9,6 +9,7 @@ import { loadGraffitiFonts } from "./graffiti.js";
 import { bindStaking } from "./staking.js";
 import { mountPressGame } from "./press-game.js";
 import { mountPlay } from "./play.js";
+import { mountAer } from "./aer.js";
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lowPower =
@@ -200,12 +201,13 @@ async function boot() {
     lowPower,
   });
 
+  const aerApi = mountAer({ toast });
   await document.fonts.ready;
   await loadGraffitiFonts();
   bindStaking({ reducedMotion });
   const logo = await loadImage("/fm-logo.webp");
   const bill = bindBill(logo, () => playApi?.onPrint());
-  const playApi = mountPlay({ bill, toast, shareHref, reducedMotion });
+  const playApi = mountPlay({ bill, toast, shareHref, reducedMotion, aer: aerApi });
   document.getElementById("postBillMaker")?.addEventListener("click", () => {
     document.getElementById("play").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
     document.querySelector('#play .section-body [data-play-tab="gallery"]')?.click();
@@ -217,6 +219,7 @@ async function boot() {
     shareHref,
     onCatch: (event) => playApi?.onCatch(event),
     onRound: (round) => playApi?.onRound(round),
+    onRoundStart: () => playApi?.onRoundStart(),
   });
   if (CONFIG.MINT_ENABLED) {
     const { bindMint } = await import("./mint.js");

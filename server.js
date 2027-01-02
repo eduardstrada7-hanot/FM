@@ -5,8 +5,7 @@ import { fileURLToPath } from "node:url";
 import { handleMintApi } from "./server/mint.js";
 import { handleGallery } from "./api/_lib/gallery.js";
 import { handleScores } from "./api/_lib/scores.js";
-import { send, weekKey } from "./api/_lib/guard.js";
-import { redisConfigured } from "./api/_lib/redis.js";
+import { handleAdmin, handleAer, handleFaucet, handleStatus } from "./api/_lib/routes.js";
 
 const root = resolve(fileURLToPath(new URL("./dist", import.meta.url)));
 const types = {
@@ -24,7 +23,7 @@ const server = createServer(async (req, res) => {
   if (await handleMintApi(req, res)) return;
   const url = new URL(req.url || "/", "http://localhost");
   if (url.pathname === "/api/status") {
-    send(res, 200, { configured: redisConfigured(), week: weekKey() });
+    await handleStatus(req, res);
     return;
   }
   if (url.pathname === "/api/scores") {
@@ -33,6 +32,18 @@ const server = createServer(async (req, res) => {
   }
   if (url.pathname === "/api/gallery" || url.pathname === "/api/gallery/like" || url.pathname === "/api/gallery/report") {
     await handleGallery(req, res);
+    return;
+  }
+  if (url.pathname === "/api/aer") {
+    await handleAer(req, res);
+    return;
+  }
+  if (url.pathname === "/api/faucet") {
+    await handleFaucet(req, res);
+    return;
+  }
+  if (url.pathname === "/api/admin") {
+    await handleAdmin(req, res);
     return;
   }
   const relative = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname).replace(/^\/+/, "");

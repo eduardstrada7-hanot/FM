@@ -42,7 +42,9 @@
         <a href="#buy">How to buy</a>
         <a href="#print">Print MUNY</a>
         <a href="#play">Play</a>
+        <a href="#aer">Aer</a>
       </nav>
+      <a class="aer-chip" href="#aer" title="Aer fun points">Aer <strong id="aerBalance">—</strong></a>
       <a class="btn btn-small buy-link" data-buy href="https://www.solada.fun/coin/fm-2" target="_blank" rel="noopener noreferrer">Buy $FM</a>
       <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="mobileNav">Menu</button>
       <nav class="mobile-nav" id="mobileNav" hidden>
@@ -51,6 +53,7 @@
         <a href="#buy">How to buy</a>
         <a href="#print">Print MUNY</a>
         <a href="#play">Play</a>
+        <a href="#aer">Aer</a>
         <a href="#stickers">Stickers</a>
         <a href="#community">Community</a>
       </nav>
@@ -472,7 +475,7 @@
           <div class="section-head">
             <p class="eyebrow">Printer games</p>
             <h2>Play with the MUNY, keep the receipts fictional</h2>
-            <p class="section-lede">Daily drops, a weekly brag board, a bill wall, one cosmetic spin, a joke quiz, and a trophy case. No tokens, no prizes, no financial advice.</p>
+            <p class="section-lede">Daily drops, a weekly brag board, a bill wall, one cosmetic spin, a joke quiz, and a trophy case. Play can earn Aer fun points. Aer has no cash value. No financial advice.</p>
           </div>
           <div class="play-tabs" role="tablist" aria-label="Play">
             <button type="button" class="on" data-play-tab="daily">Daily drop</button>
@@ -556,6 +559,39 @@
         </div>
       </section>
 
+      <section class="section puzzle" id="aer" data-puzzle>
+        <div class="puzzle-layer" aria-hidden="true"></div>
+        <div class="section-body">
+          <div class="section-head">
+            <p class="eyebrow">Aer ledger</p>
+            <h2>Play, earn Aer, redeem $FM</h2>
+            <p class="section-lede">Aer are fun points with no cash value. A full 1,000,000 Aer can redeem for 10 FM when the faucet is open, funded, and under its daily limits. The faucet can pause.</p>
+          </div>
+          <div class="aer-grid">
+            <div class="panel">
+              <p class="eyebrow">Balance</p>
+              <h3 id="aerPanelBalance">Aer ledger offline</h3>
+              <p class="fine" id="aerNote">Aer credits only after the server ledger keys are set.</p>
+              <ol class="score-list" id="aerHistory"></ol>
+            </div>
+            <div class="panel">
+              <p class="eyebrow">Faucet</p>
+              <h3>Redeem 1,000,000 Aer</h3>
+              <p class="fine" id="faucetNote">The faucet opens soon. Redeems queue as pending until the hot wallet keys are set.</p>
+              <form id="faucetForm" class="score-form">
+                <label>
+                  Cardano wallet address
+                  <input id="faucetAddress" maxlength="120" autocomplete="off" placeholder="addr_test1… on preprod" />
+                </label>
+                <button class="btn btn-buy" type="submit">Redeem 10 FM</button>
+              </form>
+              <p class="fine" id="faucetPayout">No redeem yet.</p>
+              <p class="fine">Terms: Aer are not money, not a deposit, and not a promise. Redemption is optional, limited, and subject to availability, cooldowns, review, and a kill switch. Wrong-network addresses are rejected. FunyMuny can pause the faucet. Nothing here is financial advice.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="section puzzle" id="stickers" data-puzzle>
         <div class="puzzle-layer" aria-hidden="true"></div>
         <div class="section-body">
@@ -574,9 +610,14 @@
           <div class="section-head">
             <p class="eyebrow">Roadmap</p>
             <h2>Milestones, not money promises</h2>
-            <p class="section-lede">Two planned dates. Coffee, a lockbox, and zero price talk. Details can still change.</p>
+            <p class="section-lede">FunyMuny, the engagement coin: play, earn Aer, redeem $FM. Coffee, a lockbox, and zero price talk. Details can still change.</p>
           </div>
           <ol class="road">
+            <li class="panel tilt">
+              <span>Now · Opening</span>
+              <h3>Aer faucet</h3>
+              <p>Play the printer games, earn Aer, and redeem a full million Aer for 10 FM when the faucet is open. Aer have no cash value. The faucet can pause, and sends stay limited.</p>
+            </li>
             <li class="panel tilt">
               <span>Q1 2027 · Planned</span>
               <h3>Coffee shops, rewarded in $FM</h3>
@@ -587,6 +628,16 @@
               <p class="test-badge">In testing · Testnet beta</p>
               <h3>$FM staking launches</h3>
               <p>10% of the total $FM supply is set aside for stakers over the following 2 years. Holders lock $FM for 30, 60, or 90 days. Longer lock, bigger share. Exact weights TBA. Unlock any time, but an early unlock forfeits the rewards for that lock period. Staking is being tested and is not live yet.</p>
+            </li>
+            <li class="panel tilt">
+              <span>Future · Planned</span>
+              <h3>Minswap pool</h3>
+              <p>A later pool on Minswap is the planned next venue after the launchpad path. It is a plan, not a live market.</p>
+            </li>
+            <li class="panel tilt">
+              <span>Future · Planned</span>
+              <h3>Midnight network plans</h3>
+              <p>Midnight network plans sit further out. Nothing there is live, and this page is not a launch notice.</p>
             </li>
           </ol>
           <div class="stake panel" id="stakeBox">
@@ -649,6 +700,7 @@
         “Federally reserved and printed MUNY” is a joke, not a claim of government backing, legal tender, or a reserve.
         FunyMuny is the official token of Happyworld. Buying or holding $FM does not fund Happyworld causes or donations.
         Community programs on this page are planned or coming. They are not claims of completed work.
+        Aer are fun points with no cash value. Redeeming Aer for $FM is subject to availability, daily limits, review, and a faucet pause.
         Crypto can go to zero. Only spend what you can afford to lose.
       </p>
       <p class="fine">

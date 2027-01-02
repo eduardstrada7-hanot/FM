@@ -1,8 +1,8 @@
 import { defineConfig } from "vite";
 import { handleGallery } from "./api/_lib/gallery.js";
 import { handleScores } from "./api/_lib/scores.js";
-import { send, weekKey } from "./api/_lib/guard.js";
-import { redisConfigured } from "./api/_lib/redis.js";
+import { handleAdmin, handleAer, handleFaucet, handleStatus } from "./api/_lib/routes.js";
+import { send } from "./api/_lib/guard.js";
 
 function apiPlugin() {
   return {
@@ -12,7 +12,7 @@ function apiPlugin() {
         const path = (req.url || "").split("?")[0];
         try {
           if (path === "/api/status") {
-            send(res, 200, { configured: redisConfigured(), week: weekKey() });
+            await handleStatus(req, res);
             return;
           }
           if (path === "/api/scores") {
@@ -21,6 +21,18 @@ function apiPlugin() {
           }
           if (path === "/api/gallery" || path === "/api/gallery/like" || path === "/api/gallery/report") {
             await handleGallery(req, res);
+            return;
+          }
+          if (path === "/api/aer") {
+            await handleAer(req, res);
+            return;
+          }
+          if (path === "/api/faucet") {
+            await handleFaucet(req, res);
+            return;
+          }
+          if (path === "/api/admin") {
+            await handleAdmin(req, res);
             return;
           }
         } catch {
