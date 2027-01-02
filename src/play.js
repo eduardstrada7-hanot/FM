@@ -339,7 +339,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
 
   function paintGallery(bills, localOnly) {
     document.getElementById("galleryNote").textContent = localOnly
-      ? "This wall lives in this browser until the gallery keys are set in Vercel."
+      ? "This wall lives in this browser until the gallery keys are set in Vercel. Hide for me and Report turn on with the public wall."
       : "Public wall. Hide for me removes a bill only from your wall. Report sends it for review and leaves it up.";
     const grid = document.getElementById("galleryGrid");
     if (!bills.length) {
@@ -509,7 +509,15 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
   async function paintSpin() {
     const result = document.getElementById("spinResult");
     const state = aer?.state?.() || {};
-    paintOdds(state.spinOdds);
+    let odds = state.spinOdds;
+    if (!odds?.prizes) {
+      try {
+        odds = (await api("/api/status")).spinOdds;
+      } catch {
+        odds = null;
+      }
+    }
+    paintOdds(odds);
     if (result) {
       result.textContent = state.configured
         ? `${state.spinsLeft ?? 1} free spin${(state.spinsLeft ?? 1) === 1 ? "" : "s"} left today. Drag or flick the wheel. No purchase and no paid re-spin.`
