@@ -584,6 +584,8 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
     }
     const count = document.getElementById("spinCount");
     if (count) count.textContent = `Spins left today: ${state.spinsLeft ?? 1}`;
+    const spinBtn = document.getElementById("spinBtn");
+    if (spinBtn) spinBtn.disabled = state.configured && (state.spinsLeft ?? 1) <= 0;
     const mute = document.getElementById("spinMute");
     if (mute) {
       mute.textContent = isMuted() ? "Unmute wheel" : "Mute wheel";
@@ -636,6 +638,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
     geography: "🌍", sports: "🏅", music: "🎵", food: "🍜", space: "🪐", pop: "✨",
   };
   let quizCombo = 0;
+  let quizPendingAer = 0;
   let quizTimer = 0;
   let quizTick = 0;
   let quizBusy = false;
@@ -653,7 +656,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
         ? `Daily progress: ${state.quizRoundsToday || 0}/${state.quizRoundsCap || 8} rounds.`
         : "Daily progress shows when the Aer ledger is on.";
     }
-    if (flame) flame.textContent = `Streak flame: ${state.quizStreak || quizCombo || 0}`;
+    if (flame) flame.innerHTML = `<span class="flame" aria-hidden="true"></span> Streak flame: ${state.quizStreak || quizCombo || 0}`;
   }
 
   async function beginQuiz(randomMix = false) {
@@ -661,6 +664,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
     quizScore = 0;
     quizAnswers = [];
     quizCombo = 0;
+    quizPendingAer = 0;
     quizBusy = false;
     const categories = randomMix ? [] : selectedCategories();
     if (!randomMix && !categories.length) {
@@ -676,6 +680,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
     }
     document.getElementById("quizStart")?.classList.add("quiz-start-pop");
     window.setTimeout(() => document.getElementById("quizStart")?.classList.remove("quiz-start-pop"), 500);
+    document.getElementById("quizBox")?.classList.add("quiz-launch");
     paintQuiz();
   }
 
@@ -734,7 +739,8 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
           <p class="eyebrow">Your type</p>
           <h3>${result.title}</h3>
           <p>${result.line}</p>
-          <p class="fine">You got ${score} of ${questions.length}. Correct answers earn Aer on the server. This is not financial advice.</p>
+          <p class="fine">You got ${score} of ${questions.length}. The server credited the Aer for this round. This is not financial advice.</p>
+          <p class="quiz-aer" id="quizRoundAer">Server credit: checking…</p>
           <img class="quiz-share-card" alt="Quiz result card" src="${card}" />
           <div class="form-actions">
             <a class="btn btn-buy" id="quizShare" target="_blank" rel="noopener noreferrer" href="${shareHref(`I scored ${score}/${questions.length} and got ${result.title} on the FunyMuny quiz. Funny money, serious mission.`)}">Share on X</a>
@@ -752,6 +758,17 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
         box.innerHTML = `<p class="fine">Checking the joke sheet…</p>`;
         aer?.finishQuiz?.(quizAnswers).then((graded) => {
           showResult(Number.isFinite(graded?.score) ? graded.score : quizScore);
+          const gained = Number(graded?.gained) || 0;
+          const aerLine = document.getElementById("quizRoundAer");
+          if (aerLine) aerLine.textContent = `Server credited ${gained} Aer for this round, including any badge.`;
+          if (gained > 0) {
+            aer?.feedback?.credited({
+              gained,
+              balance: graded?.balance,
+              state: aer?.state?.(),
+            });
+          }
+          paintQuizMeta();
         });
       } else {
         showResult(quizScore);
@@ -768,10 +785,13 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
           <p class="fine">Question ${quizIndex + 1} of ${questions.length} · ${item.category || "mix"} · combo ${quizCombo}</p>
         </div>
         <div class="quiz-timer" id="quizTimer" style="--timer:100%"><span>20</span></div>
+        <div class="quiz-combo" aria-hidden="true"><span style="width:${Math.min(100, quizCombo * 20)}%"></span></div>
+        <p class="quiz-aer" id="quizAerNow">Round Aer so far: ${quizPendingAer}</p>
         <h3>${item.q}</h3>
         <div class="quiz-choices">
           ${item.choices.map((choice, index) => `<button type="button" data-choice="${index}">${choice}</button>`).join("")}
         </div>
+        <p class="quiz-answer-line" id="quizRight" hidden></p>
         <p class="fine" id="quizFact" hidden></p>
       </div>
     `;
@@ -783,11 +803,13 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
       let correct = !serverQuiz && choice === item.answer;
       let fact = "";
       let answerIndex = item.answer;
+      let correctText = "";
       if (serverQuiz) {
         const graded = await aer?.answerQuiz?.({ index: quizIndex, choice });
         correct = Boolean(graded?.correct);
         fact = graded?.fact || "";
         answerIndex = Number.isFinite(graded?.answer) ? graded.answer : -1;
+        correctText = graded?.correctText || "";
       }
       box.querySelectorAll("[data-choice]").forEach((choiceButton) => {
         const value = Number(choiceButton.dataset.choice);
@@ -798,13 +820,23 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
       if (correct) {
         quizScore += 1;
         quizCombo += 1;
+        quizPendingAer += 40 + (quizCombo >= 3 ? 15 : 0);
       } else {
         quizCombo = 0;
       }
+      const aerNow = document.getElementById("quizAerNow");
+      if (aerNow) aerNow.textContent = `Round Aer so far: ${quizPendingAer}`;
+      const rightEl = document.getElementById("quizRight");
+      const shownAnswer = correctText || item.choices?.[answerIndex] || "";
+      if (rightEl && shownAnswer) {
+        rightEl.hidden = false;
+        rightEl.textContent = `Right answer: ${shownAnswer}`;
+      }
       const factEl = document.getElementById("quizFact");
       if (factEl) {
-        factEl.hidden = false;
-        factEl.textContent = correct ? `Correct. ${fact}` : `Not that one. ${fact}`;
+        const useful = Boolean(fact) && !/^The correct answer is /.test(fact) && !fact.includes("is the correct choice for this question") && !fact.includes(" answers this: ");
+        factEl.hidden = !useful;
+        factEl.textContent = useful ? `Fun fact: ${fact}` : "";
       }
       paintQuizMeta();
       window.setTimeout(() => {
@@ -824,6 +856,7 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
     box.querySelectorAll("[data-choice]").forEach((button) => {
       button.addEventListener("click", () => settle(Number(button.dataset.choice)));
     });
+    box.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
   }
 
   document.getElementById("dailyApply").addEventListener("click", () => {

@@ -151,7 +151,7 @@ Sources:
 
 `python3 scripts/build-quiz-bank.py` rebuilds the shards from those sources. A player’s recent question ids are remembered so rounds avoid repeats.
 
-Current bank: 10,224 questions. Money 243, crypto 63, animals 140, movies 640, history 591, science 942, geography 4,330, sports 215, music 563, food 64, space 102, pop culture 2,331. Of those, 5,177 came from Open Trivia Database after cleaning.
+Current bank: 10,288 questions. Money 247, crypto 79, animals 152, movies 640, history 591, science 942, geography 4,330, sports 222, music 563, food 79, space 112, pop culture 2,331. Of those, 5,177 came from Open Trivia Database after cleaning.
 
 ## Bills
 

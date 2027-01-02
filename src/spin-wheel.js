@@ -48,8 +48,8 @@ export function mountSpinWheel({ reducedMotion, onFlick }) {
 
   const canvas = document.createElement("canvas");
   canvas.id = "spinCanvas";
-  canvas.width = 520;
-  canvas.height = 520;
+  canvas.width = 680;
+  canvas.height = 680;
   canvas.setAttribute("aria-hidden", "true");
   wheel.replaceChildren(canvas);
   const ctx = canvas.getContext("2d");
@@ -76,54 +76,110 @@ export function mountSpinWheel({ reducedMotion, onFlick }) {
     const size = canvas.width;
     const cx = size / 2;
     const cy = size / 2;
-    const radius = size * 0.46;
+    const radius = size * 0.38;
     ctx.clearRect(0, 0, size, size);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + radius * 0.98, radius * 0.78, radius * 0.12, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
+    ctx.fill();
+    ctx.restore();
+
+    const rim = ctx.createRadialGradient(cx - radius * 0.35, cy - radius * 0.4, radius * 0.15, cx, cy, radius + 34);
+    rim.addColorStop(0, "#fff7d2");
+    rim.addColorStop(0.42, "#f0c44a");
+    rim.addColorStop(0.78, "#a87416");
+    rim.addColorStop(1, "#4a3208");
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 30, 0, Math.PI * 2);
+    ctx.fillStyle = rim;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 8, 0, Math.PI * 2);
+    ctx.fillStyle = "#1a1030";
+    ctx.fill();
+
+    for (let i = 0; i < 24; i += 1) {
+      const angle = (i / 24) * Math.PI * 2 - Math.PI / 2;
+      const bx = cx + Math.cos(angle) * (radius + 18);
+      const by = cy + Math.sin(angle) * (radius + 18);
+      const bolt = ctx.createRadialGradient(bx - 1.5, by - 1.5, 0.5, bx, by, 5);
+      bolt.addColorStop(0, "#fffdf4");
+      bolt.addColorStop(1, "#8a6414");
+      ctx.beginPath();
+      ctx.arc(bx, by, 4.4, 0, Math.PI * 2);
+      ctx.fillStyle = bolt;
+      ctx.fill();
+    }
+
+    const slice = (Math.PI * 2) / segments;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate((rotation * Math.PI) / 180);
-    const slice = (Math.PI * 2) / segments;
     for (let i = 0; i < segments; i += 1) {
       const start = -Math.PI / 2 + i * slice;
-      const grad = ctx.createRadialGradient(0, 0, radius * 0.15, 0, 0, radius);
-      grad.addColorStop(0, "#fff6d2");
-      grad.addColorStop(0.45, SLICE_COLORS[i % SLICE_COLORS.length]);
-      grad.addColorStop(1, "#1a1030");
+      const grad = ctx.createRadialGradient(-radius * 0.2, -radius * 0.25, radius * 0.08, 0, 0, radius);
+      grad.addColorStop(0, "#fff8dc");
+      grad.addColorStop(0.28, SLICE_COLORS[i % SLICE_COLORS.length]);
+      grad.addColorStop(1, "#140c24");
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.arc(0, 0, radius, start, start + slice);
       ctx.closePath();
       ctx.fillStyle = grad;
       ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.35)";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(255, 246, 210, 0.55)";
+      ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.save();
-      ctx.rotate(start + slice / 2);
-      ctx.fillStyle = "#140c24";
-      ctx.textAlign = "center";
-      ctx.font = "700 22px Bricolage Grotesque, sans-serif";
-      ctx.fillText(SLICE_ICONS[i] || "●", radius * 0.42, 6);
-      ctx.font = "800 26px Bricolage Grotesque, sans-serif";
-      ctx.fillText(SLICE_LABELS[i] || String(i + 1), radius * 0.68, 8);
-      ctx.restore();
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "rgba(12, 8, 22, 0.88)";
+    ctx.fillStyle = "#fffdf6";
+    for (let i = 0; i < segments; i += 1) {
+      const mid = -Math.PI / 2 + (i + 0.5) * slice + (rotation * Math.PI) / 180;
+      const iconX = Math.cos(mid) * radius * 0.46;
+      const iconY = Math.sin(mid) * radius * 0.46;
+      const labelX = Math.cos(mid) * radius * 0.7;
+      const labelY = Math.sin(mid) * radius * 0.7;
+      ctx.font = "700 26px Bricolage Grotesque, sans-serif";
+      ctx.strokeText(SLICE_ICONS[i] || "●", iconX, iconY);
+      ctx.fillText(SLICE_ICONS[i] || "●", iconX, iconY);
+      ctx.font = "800 28px Bricolage Grotesque, sans-serif";
+      ctx.strokeText(SLICE_LABELS[i] || String(i + 1), labelX, labelY);
+      ctx.fillText(SLICE_LABELS[i] || String(i + 1), labelX, labelY);
     }
     ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.22, 0, Math.PI * 2);
-    const hub = ctx.createRadialGradient(-8, -10, 4, 0, 0, radius * 0.22);
+    ctx.arc(0, 0, radius * 0.2, 0, Math.PI * 2);
+    const hub = ctx.createRadialGradient(-10, -12, 3, 0, 0, radius * 0.2);
     hub.addColorStop(0, "#ffffff");
-    hub.addColorStop(0.4, "#ffe66d");
-    hub.addColorStop(1, "#8a6a12");
+    hub.addColorStop(0.35, "#ffe66d");
+    hub.addColorStop(1, "#7a5a10");
     ctx.fillStyle = hub;
     ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#fff4c4";
+    ctx.stroke();
+    ctx.fillStyle = "#3a2808";
+    ctx.font = "800 16px Bricolage Grotesque, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("FM", 0, 6);
     ctx.restore();
 
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(shimmer);
-    const shine = ctx.createLinearGradient(-radius, -radius, radius, radius);
+    const shine = ctx.createLinearGradient(-radius, -radius * 0.2, radius, radius * 0.4);
     shine.addColorStop(0, "rgba(255,255,255,0)");
-    shine.addColorStop(0.48, "rgba(255,255,255,0.18)");
-    shine.addColorStop(0.52, "rgba(255,255,255,0)");
+    shine.addColorStop(0.46, "rgba(255,255,255,0.28)");
+    shine.addColorStop(0.54, "rgba(255,255,255,0)");
+    ctx.globalCompositeOperation = "screen";
     ctx.fillStyle = shine;
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
@@ -131,14 +187,14 @@ export function mountSpinWheel({ reducedMotion, onFlick }) {
     ctx.restore();
 
     ctx.beginPath();
-    ctx.arc(cx, cy, radius + 8, 0, Math.PI * 2);
-    ctx.strokeStyle = "#ffe66d";
-    ctx.lineWidth = 10;
-    ctx.stroke();
+    ctx.arc(cx - radius * 0.28, cy - radius * 0.34, radius * 0.16, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.fill();
   }
 
   function paint() {
-    wheel.style.transform = "rotateX(52deg)";
+    const tilt = window.innerWidth < 860 ? 8 : 18;
+    wheel.style.transform = `rotateX(${tilt}deg)`;
     drawWheel();
   }
 
@@ -161,12 +217,12 @@ export function mountSpinWheel({ reducedMotion, onFlick }) {
       const now = performance.now();
       const t = Math.min(1, (now - landing.start) / landing.ms);
       let eased;
-      if (t < 0.68) {
-        const u = t / 0.68;
-        eased = 0.86 * (1 - (1 - u) ** 3);
+      if (t < 0.7) {
+        const u = t / 0.7;
+        eased = 0.88 * (1 - (1 - u) ** 3);
       } else {
-        const u = (t - 0.68) / 0.32;
-        eased = 0.86 + 0.14 * (1 - (1 - u) ** 2);
+        const u = (t - 0.7) / 0.3;
+        eased = 0.88 + 0.12 * (1 - (1 - u) ** 3);
       }
       rotation = landing.from + (landing.to - landing.from) * eased;
       tickSound();
@@ -244,14 +300,17 @@ export function mountSpinWheel({ reducedMotion, onFlick }) {
         paint();
         return;
       }
+      blip(160, 0.18, "sawtooth");
+      const extraTurns = 6 + Math.min(3, Math.floor(Math.abs(velocity) / 10));
       await new Promise((resolve) => {
         landing = {
           from: rotation,
-          to: rotation + ((target - rotation) % 360 + 360) % 360 + 360 * 6,
+          to: rotation + ((target - rotation) % 360 + 360) % 360 + 360 * extraTurns,
           start: performance.now(),
-          ms: 4200,
+          ms: 5400,
           resolve,
         };
+        velocity = 0;
         if (!raf) raf = requestAnimationFrame(tick);
       });
     },
@@ -282,7 +341,7 @@ export function mountSpinWheel({ reducedMotion, onFlick }) {
       if (!layer) return;
       layer.hidden = false;
       layer.classList.toggle("jackpot", Boolean(jackpot));
-      layer.innerHTML = Array.from({ length: jackpot ? 28 : 16 }, (_, i) => `<span style="--i:${i}"></span>`).join("");
+      layer.innerHTML = Array.from({ length: jackpot ? 32 : 18 }, (_, i) => `<span style="--i:${i}">${i % 3 === 0 ? "$" : ""}</span>`).join("");
       window.setTimeout(() => {
         layer.hidden = true;
         layer.innerHTML = "";

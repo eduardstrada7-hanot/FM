@@ -172,7 +172,7 @@ def opentdb_rows(path, prefix):
             "q": question,
             "choices": choices,
             "answer": answer,
-            "fact": f"The right answer is {correct}.",
+            "fact": f"{correct} is the correct choice for this question.",
             "source": "Open Trivia Database",
             "license": "CC BY-SA 4.0",
         })
@@ -443,7 +443,7 @@ def main():
     for item in house:
         add(bank, seen, {
             **item,
-            "fact": item.get("fact") or f"The right answer is {item['choices'][item['answer']]}.",
+            "fact": item.get("fact") or f"{item['choices'][item['answer']]} is the correct choice for this question.",
             "source": "FunyMuny original",
             "license": "Original FunyMuny question",
         })
