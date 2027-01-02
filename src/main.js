@@ -8,7 +8,7 @@ import { createPuzzles } from "./puzzle.js";
 import { loadGraffitiFonts } from "./graffiti.js";
 import { bindStaking } from "./staking.js";
 import { mountPressGame } from "./press-game.js";
-import { mountPlay } from "./play.js";
+import { mountBillShare, mountPlay } from "./play.js";
 import { mountAer } from "./aer.js";
 import { mountAerFeedback } from "./aer-feedback.js";
 import { loadLiveStats, mountRoadmap } from "./roadmap.js";
@@ -212,6 +212,7 @@ async function boot() {
   const logo = await loadImage("/fm-logo.webp");
   const bill = bindBill(logo, () => playApi?.onPrint());
   const playApi = mountPlay({ bill, toast, shareHref, reducedMotion, aer: aerApi });
+  await mountBillShare();
   mountArcade({ aer: aerApi, toast });
   document.getElementById("postBillMaker")?.addEventListener("click", () => {
     document.getElementById("play").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });

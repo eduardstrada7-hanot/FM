@@ -71,6 +71,18 @@
     </header>
 
     <main id="main">
+      <section class="section bill-share" id="billShare" hidden>
+        <div class="section-body">
+          <p class="eyebrow">Bill wall</p>
+          <h1 id="billShareTitle">A FunyMuny bill</h1>
+          <p class="section-lede" id="billShareNote">Bills stay on the wall for 45 days.</p>
+          <article class="panel bill-share-card" id="billShareCard"></article>
+          <p class="form-actions">
+            <a class="btn btn-buy" href="/#play">Back to the wall</a>
+            <a class="btn btn-ghost" href="/#print">Print your own</a>
+          </p>
+        </div>
+      </section>
       <section class="hero" id="hero">
         <div class="hero-copy">
           <p class="eyebrow"><span class="dot"></span> Funny money · serious mission · everywhere</p>
@@ -348,6 +360,7 @@
             <p class="section-lede">
               Eight short steps, with the bill always in view. Photos stay in this browser.
               This is the toy version of Print the next MUNY, the planned community art contest.
+              Bills stay on the wall for 45 days.
             </p>
           </div>
           <div class="printer-layout">
@@ -503,7 +516,7 @@
                   <button class="btn btn-ghost" id="postBillMaker" type="button">Post to the wall</button>
                   <a class="btn btn-ghost" id="shareBill" href="#" target="_blank" rel="noopener noreferrer">Share on X</a>
                 </div>
-                <p class="fine">Downloads a PNG of this exact note, stamps, signature, photo, and graffiti included. Sharing uses that same picture when the browser can send a file. NFT minting coming later.</p>
+                <p class="fine">Downloads a PNG of this exact note, stamps, signature, photo, and graffiti included. Sharing uses that same picture when the browser can send a file. Bills stay on the wall for 45 days. NFT minting coming later.</p>
               </div>
               <div class="form-actions wizard-nav">
                 <button class="btn btn-ghost" id="wizardBack" type="button">Back</button>
@@ -570,6 +583,14 @@
           <div class="panel play-panel" data-play-panel="gallery" hidden>
             <h3>Bill wall</h3>
             <p class="fine" id="galleryNote">Post a designed bill. Photos stay off the wall.</p>
+            <p class="fine" id="galleryLife">Bills stay on the wall for 45 days. Anyone can browse the wall, including guests.</p>
+            <div class="wall-tools" id="wallTools">
+              <button type="button" class="on" data-wall-sort="new">Newest</button>
+              <button type="button" data-wall-sort="top">Top votes</button>
+              <button type="button" class="on" data-wall-scope="all">Last 45 days</button>
+              <button type="button" data-wall-scope="week">This week</button>
+            </div>
+            <div class="panel wall-migrate" id="galleryMigrate" hidden></div>
             <label>
               Nickname
               <input id="galleryNick" maxlength="16" autocomplete="nickname" placeholder="Printer pal" />
@@ -578,6 +599,11 @@
               <button class="btn btn-buy" id="postBill" type="button">Post the current bill</button>
               <button class="btn btn-ghost" id="unhideAll" type="button">Unhide all</button>
             </div>
+            <div class="gallery-grid" id="galleryGrid"></div>
+            <div class="form-actions">
+              <button class="btn btn-ghost" id="galleryMore" type="button" hidden>Load more bills</button>
+            </div>
+            <div id="gallerySentinel" aria-hidden="true"></div>
             <div class="contest-panel" id="contestPanel">
               <p class="eyebrow">Weekly bill contest</p>
               <h3>This week’s wall</h3>
@@ -586,7 +612,6 @@
               <div id="contestWinners"></div>
               <div id="contestArchive"></div>
             </div>
-            <div class="gallery-grid" id="galleryGrid"></div>
           </div>
 
           <div class="panel play-panel" data-play-panel="spin" hidden>

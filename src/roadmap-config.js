@@ -93,8 +93,8 @@ export const ROADMAP = [
     status: "done",
     when: "Shipped",
     title: "Bill gallery",
-    summary: "A public wall of bill designs, with weekly votes, hides, and reports.",
-    detail: "Signed-in accounts vote once per bill. Hide for me removes a bill only from your wall. Report flags it for review and does not auto-remove it. Sunday’s close ranks the week.",
+    summary: "A public 45-day wall of bill designs, with weekly votes, hides, and reports.",
+    detail: "Guests can browse every bill from the last 45 days. Each bill keeps a share link for those 45 days, then the link says the bill has expired. Signed-in accounts vote once per bill. Hide for me removes a bill only from your wall. Report flags it for review and does not auto-remove it. Sunday’s close ranks the week, and winner history stays after the bill leaves the wall.",
   },
   {
     id: "leaderboard",

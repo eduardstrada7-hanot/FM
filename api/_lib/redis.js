@@ -77,6 +77,19 @@ function memoryCommand(command) {
     const end = Number(args[2]);
     return list.slice(start, end < 0 ? undefined : end + 1);
   }
+  if (name === "MGET") {
+    return args.map((key) => memGet(key)?.value ?? null);
+  }
+  if (name === "LREM") {
+    const key = args[0];
+    const value = String(args[2]);
+    const row = memGet(key);
+    if (!row || !Array.isArray(row.value)) return 0;
+    const before = row.value.length;
+    row.value = row.value.filter((item) => item !== value);
+    memory.set(key, { value: row.value, expiresAt: row.expiresAt || 0 });
+    return before - row.value.length;
+  }
   if (name === "LTRIM") {
     const row = memGet(args[0]);
     if (!row || !Array.isArray(row.value)) return "OK";

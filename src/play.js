@@ -379,58 +379,172 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
         : "<p class=\"fine\">Winners appear here after Sunday’s close.</p>"
     }`;
     const past = (contest.archive || []).filter((week) => week.winners?.length);
-    archive.innerHTML = `<h3>Winners archive</h3>${
+    archive.innerHTML = `<h3>Winners archive</h3><p class="fine">Winner names, vote counts, and thumbnails stay here after a bill leaves the 45-day wall.</p>${
       past.length
         ? past.map((week) => `<div><p class="fine">Week ${escapeHtml(week.weekId)}</p>${week.winners.map((item) => card(item, item.place)).join("")}</div>`).join("")
         : "<p class=\"fine\">Past winners will land here.</p>"
     }`;
   }
 
-  function paintGallery(bills, localOnly) {
-    document.getElementById("galleryNote").textContent = localOnly
-      ? "This wall lives in this browser until the gallery keys are set in Vercel. Hide for me and Report turn on with the public wall."
-      : "Public wall. Signed-in accounts can vote once per bill. Hide for me removes a bill only from your wall. Report sends it for review and leaves it up.";
-    const grid = document.getElementById("galleryGrid");
-    if (!bills.length) {
-      grid.innerHTML = "<p class=\"fine\">No bills on the wall yet. Print one and post it.</p>";
+  const wall = { sort: "new", scope: "all", cursor: "", bills: [], hasMore: false, loading: false };
+
+  function daysLeftLabel(item) {
+    let days = Number(item.daysLeft);
+    if (!Number.isFinite(days)) {
+      const at = Number(item.at) || 0;
+      days = at ? Math.max(0, Math.ceil((at + 45 * 86400000 - Date.now()) / 86400000)) : NaN;
+    }
+    if (!Number.isFinite(days)) return "Bills stay on the wall for 45 days";
+    if (days <= 0) return "Expires today";
+    if (days === 1) return "1 day left";
+    return `${days} days left`;
+  }
+
+  function paintMigrate(localOnly) {
+    const box = document.getElementById("galleryMigrate");
+    if (!box) return;
+    const pending = localGallery().filter((item) => String(item.id || "").startsWith("local-"));
+    if (localOnly || !pending.length) {
+      box.hidden = true;
+      box.innerHTML = "";
       return;
     }
-    grid.innerHTML = bills.map((item) => `
-      <article class="gallery-card" data-id="${escapeHtml(item.id)}">
-        <img src="${item.thumb}" alt="Bill by ${escapeHtml(item.nickname)}" />
-        <p><strong>${escapeHtml(item.nickname)}</strong> · ${item.net ?? item.likes ?? 0} net · ${item.up || 0} up / ${item.down || 0} down${item.underReview ? " · under review" : ""}</p>
-        <div class="form-actions vote-row">
-          <button class="btn btn-small${item.mine === "up" ? " on" : ""}" type="button" data-up>Upvote</button>
-          <button class="btn btn-small btn-ghost${item.mine === "down" ? " on" : ""}" type="button" data-down>Downvote</button>
-          <button class="btn btn-small btn-ghost" type="button" data-remix>Remix</button>
-          <button class="btn btn-small btn-ghost" type="button" data-hide>Hide for me</button>
-          <button class="btn btn-small btn-ghost" type="button" data-report>Report</button>
-        </div>
-      </article>
-    `).join("");
+    box.hidden = false;
+    box.innerHTML = `<p>This browser still has ${pending.length} bill${pending.length === 1 ? "" : "s"} that never reached the public wall.</p>
+      <div class="form-actions">
+        <button class="btn btn-buy" type="button" id="migrateBills">Post them to the wall</button>
+        <button class="btn btn-ghost" type="button" id="keepLocalBills">Keep them here</button>
+      </div>`;
+    box.querySelector("#keepLocalBills")?.addEventListener("click", () => {
+      writeJson(LOCAL_GALLERY, []);
+      paintMigrate(false);
+      toast("Those browser-only bills stay off the public wall.");
+    });
+    box.querySelector("#migrateBills")?.addEventListener("click", () => migrateLocalBills(pending));
+  }
+
+  async function migrateLocalBills(pending) {
+    const nick = (document.getElementById("galleryNick").value || nickname() || "Printer pal").trim();
+    let posted = 0;
+    for (const item of pending.slice(0, 4)) {
+      try {
+        await api("/api/gallery", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nickname: item.nickname || nick, settings: item.settings, thumb: item.thumb, clientId: clientId() }),
+        });
+        posted += 1;
+        writeJson(LOCAL_GALLERY, localGallery().filter((row) => row.id !== item.id));
+      } catch (error) {
+        toast(error.message);
+        break;
+      }
+    }
+    if (posted) toast(posted === 1 ? "Posted 1 browser bill to the public wall." : `Posted ${posted} browser bills to the public wall.`);
+    refreshGallery();
+  }
+
+  function bindGalleryCards(bills, localOnly) {
+    const grid = document.getElementById("galleryGrid");
     grid.querySelectorAll(".gallery-card").forEach((card) => {
+      if (card.dataset.bound === "1") return;
+      card.dataset.bound = "1";
       const item = bills.find((billItem) => billItem.id === card.dataset.id);
-      card.querySelector("[data-remix]").addEventListener("click", () => {
+      if (!item) return;
+      card.querySelector("[data-remix]")?.addEventListener("click", () => {
         bill.applyDesign(item.settings);
         document.getElementById("print").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
         toast("Loaded that bill into the maker. Photos stay behind.");
       });
-      card.querySelector("[data-up]").addEventListener("click", () => voteBill(item, "up", localOnly));
-      card.querySelector("[data-down]").addEventListener("click", () => voteBill(item, "down", localOnly));
-      card.querySelector("[data-report]").addEventListener("click", () => reportBill(item, localOnly));
-      card.querySelector("[data-hide]").addEventListener("click", () => hideBill(item, localOnly));
+      card.querySelector("[data-up]")?.addEventListener("click", () => voteBill(item, "up", localOnly));
+      card.querySelector("[data-down]")?.addEventListener("click", () => voteBill(item, "down", localOnly));
+      card.querySelector("[data-report]")?.addEventListener("click", () => reportBill(item, localOnly));
+      card.querySelector("[data-hide]")?.addEventListener("click", () => hideBill(item, localOnly));
     });
   }
 
+  function galleryCardHtml(item, localOnly) {
+    const share = localOnly ? "" : `<a class="btn btn-small btn-ghost" href="/bill/${escapeHtml(item.id)}">Share</a>`;
+    return `
+      <article class="gallery-card" data-id="${escapeHtml(item.id)}">
+        <img src="${item.thumb}" alt="Bill by ${escapeHtml(item.nickname)}" loading="lazy" decoding="async" />
+        <p><strong>${escapeHtml(item.nickname)}</strong> · ${item.net ?? item.likes ?? 0} net · ${item.up || 0} up / ${item.down || 0} down${item.underReview ? " · under review" : ""}</p>
+        <p class="fine days-left">${escapeHtml(daysLeftLabel(item))}</p>
+        <div class="form-actions vote-row">
+          <button class="btn btn-small${item.mine === "up" ? " on" : ""}" type="button" data-up>Upvote</button>
+          <button class="btn btn-small btn-ghost${item.mine === "down" ? " on" : ""}" type="button" data-down>Downvote</button>
+          <button class="btn btn-small btn-ghost" type="button" data-remix>Remix</button>
+          ${share}
+          <button class="btn btn-small btn-ghost" type="button" data-hide>Hide for me</button>
+          <button class="btn btn-small btn-ghost" type="button" data-report>Report</button>
+        </div>
+      </article>`;
+  }
+
+  function paintGallery(bills, localOnly, append = false) {
+    document.getElementById("galleryNote").textContent = localOnly
+      ? "The public wall needs the database keys. Until then this wall stays in this browser only, and those bills are not shared."
+      : "Public wall for everyone, guests included. Signed-in accounts can vote once per bill. Hide for me removes a bill only from your wall. Report sends it for review and leaves it up.";
+    const life = document.getElementById("galleryLife");
+    if (life) life.textContent = "Bills stay on the wall for 45 days. Anyone can browse the wall, including guests.";
+    paintMigrate(localOnly);
+    const grid = document.getElementById("galleryGrid");
+    const more = document.getElementById("galleryMore");
+    if (!bills.length && !append) {
+      grid.innerHTML = "<p class=\"fine\">No bills on the wall yet. Print one and post it.</p>";
+      if (more) more.hidden = true;
+      return;
+    }
+    const html = bills.map((item) => galleryCardHtml(item, localOnly)).join("");
+    if (append) grid.insertAdjacentHTML("beforeend", html);
+    else grid.innerHTML = html;
+    bindGalleryCards(append ? wall.bills : bills, localOnly);
+    if (more) more.hidden = localOnly || !wall.hasMore;
+  }
+
+  function galleryQuery(cursor = "") {
+    const params = new URLSearchParams({ sort: wall.sort, scope: wall.scope, limit: "12" });
+    if (cursor) params.set("cursor", cursor);
+    return `/api/gallery?${params.toString()}`;
+  }
+
   async function refreshGallery() {
+    wall.cursor = "";
+    wall.bills = [];
+    wall.hasMore = false;
     try {
-      const data = await api("/api/gallery");
+      const data = await api(galleryQuery());
       configured = Boolean(data.configured);
-      paintGallery(data.configured ? data.bills || [] : localGallery(), !data.configured);
-      paintContest(data.contest, !data.configured);
+      if (!data.configured) {
+        paintGallery(localGallery(), true);
+        paintContest(null, true);
+        return;
+      }
+      wall.bills = data.bills || [];
+      wall.cursor = data.nextCursor || "";
+      wall.hasMore = Boolean(data.hasMore);
+      paintGallery(wall.bills, false);
+      paintContest(data.contest, false);
     } catch {
       paintGallery(localGallery(), true);
       paintContest(null, true);
+    }
+  }
+
+  async function loadMoreGallery() {
+    if (!configured || wall.loading || !wall.hasMore) return;
+    wall.loading = true;
+    try {
+      const data = await api(galleryQuery(wall.cursor));
+      const next = data.bills || [];
+      wall.bills = wall.bills.concat(next);
+      wall.cursor = data.nextCursor || "";
+      wall.hasMore = Boolean(data.hasMore);
+      paintGallery(next, false, true);
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      wall.loading = false;
     }
   }
 
@@ -874,6 +988,28 @@ export function mountPlay({ bill, toast, shareHref, reducedMotion, aer }) {
   });
   document.getElementById("unhideAll")?.addEventListener("click", unhideAll);
   document.getElementById("postBill").addEventListener("click", postBill);
+  document.getElementById("galleryMore")?.addEventListener("click", loadMoreGallery);
+  document.getElementById("wallTools")?.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (button.dataset.wallSort) {
+      wall.sort = button.dataset.wallSort;
+      document.querySelectorAll("[data-wall-sort]").forEach((item) => item.classList.toggle("on", item === button));
+      refreshGallery();
+    }
+    if (button.dataset.wallScope) {
+      wall.scope = button.dataset.wallScope;
+      document.querySelectorAll("[data-wall-scope]").forEach((item) => item.classList.toggle("on", item === button));
+      refreshGallery();
+    }
+  });
+  const sentinel = document.getElementById("gallerySentinel");
+  if (sentinel && "IntersectionObserver" in window) {
+    const watcher = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) loadMoreGallery();
+    }, { rootMargin: "240px" });
+    watcher.observe(sentinel);
+  }
   document.getElementById("scoreForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!lastRound) {
@@ -1030,4 +1166,50 @@ function escapeHtml(value) {
     '"': "&quot;",
     "'": "&#39;",
   }[char]));
+}
+
+export async function mountBillShare() {
+  const match = window.location.pathname.match(/^\/bill\/([A-Za-z0-9_-]{1,40})\/?$/);
+  if (!match) return false;
+  document.body.classList.add("bill-route");
+  const section = document.getElementById("billShare");
+  const title = document.getElementById("billShareTitle");
+  const note = document.getElementById("billShareNote");
+  const card = document.getElementById("billShareCard");
+  if (section) section.hidden = false;
+  const id = match[1];
+  try {
+    const response = await fetch(`/api/gallery?id=${encodeURIComponent(id)}`);
+    const data = await response.json().catch(() => ({}));
+    if (!data.configured) {
+      if (title) title.textContent = "The public wall is offline";
+      if (note) note.textContent = "The public wall needs the database keys. Bills stay on the wall for 45 days once it is on.";
+      if (card) card.innerHTML = "<p class=\"fine\">This bill link will work after the wall database is set.</p>";
+      return true;
+    }
+    if (data.expired || !data.bill) {
+      document.title = "This bill has expired · FunyMuny";
+      if (title) title.textContent = "This bill has expired";
+      if (note) note.textContent = "Bills stay on the wall for 45 days. This link no longer shows the design.";
+      if (card) card.innerHTML = "<p>The printer filed this note away. Print a new one, or browse the bills still on the wall.</p>";
+      return true;
+    }
+    const bill = data.bill;
+    const days = Number(bill.daysLeft);
+    const left = days <= 0 ? "Expires today" : days === 1 ? "1 day left" : `${days} days left`;
+    document.title = `Bill by ${bill.nickname} · FunyMuny`;
+    if (title) title.textContent = `Bill by ${bill.nickname}`;
+    if (note) note.textContent = `Bills stay on the wall for 45 days. ${left}.`;
+    if (card) {
+      card.innerHTML = `
+        <img src="${bill.thumb}" alt="Bill by ${escapeHtml(bill.nickname)}" />
+        <p><strong>${escapeHtml(bill.nickname)}</strong> · ${bill.net || 0} net · ${bill.up || 0} up / ${bill.down || 0} down</p>
+        <p class="fine">${escapeHtml(left)}</p>
+        <p class="fine">Share link: <a href="/bill/${escapeHtml(bill.id)}">${escapeHtml(window.location.origin)}/bill/${escapeHtml(bill.id)}</a></p>`;
+    }
+  } catch {
+    if (title) title.textContent = "This bill could not be loaded";
+    if (note) note.textContent = "Bills stay on the wall for 45 days. Try the wall again in a moment.";
+  }
+  return true;
 }

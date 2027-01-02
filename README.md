@@ -31,7 +31,9 @@ The public roadmap is an interactive timeline. Milestone copy lives in `src/road
 
 The Play section holds the daily MUNY drop, weekly catch-game scores, the bill wall, a free prize wheel, a category quiz, coin flip, stack, and a trophy case. Scores stay for bragging rights. Aer, when the server ledger is on, are fun points credited by the server.
 
-The public weekly board and bill wall need a Redis store. Until those keys exist, both fall back to this browser only.
+The public weekly board and bill wall need a Redis store. Until those keys exist, both fall back to this browser only, and the wall says so.
+
+Posted bills stay on the public wall for 45 days. Redis keeps each bill with a TTL taken from its post time, and a timestamp check hides anything older. Guests can browse the wall without signing in. The wall loads 12 bills at a time, newest first, with a top-votes sort and a this-week filter. Each live bill has a `/bill/<id>` link. After 45 days that link shows that the bill has expired. The wall and the bill maker both say bills stay up for 45 days, and each card shows the days left. Weekly contest winners keep their names, vote counts, and thumbnails after the bill itself leaves the wall.
 
 Add either pair in the Vercel project settings, then redeploy:
 
@@ -126,7 +128,7 @@ Guest mode starts on the first visit and stores a signed guest id in an HttpOnly
 
 ## Gallery hides and reports
 
-Hide for me stores the bill id on that guest or account and leaves the bill on the public wall. Unhide all clears that list. Report adds the bill to the admin review queue at `/api/admin` and does not remove it. An admin can dismiss the report or remove the bill.
+Hide for me stores the bill id on that guest or account and leaves the bill on the public wall. Unhide all clears that list. Report adds the bill to the admin review queue at `/api/admin` and does not remove it. An admin can dismiss the report or remove the bill. Admin removal is the only public takedown. Bills otherwise leave the wall when their 45 days are up.
 
 ## Weekly bill contest
 

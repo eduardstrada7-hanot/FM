@@ -1,8 +1,8 @@
 import { creditGalleryPost, playerSession } from "./aer.js";
 import { ensurePlayer, loadProfile, saveProfile } from "./auth.js";
-import { billExpired, castVote, contestWindow, myVote, publicContest, rememberEntry, saveBillRecord } from "./contest.js";
+import { billDaysLeft, billExpired, castVote, contestWindow, myVote, publicContest, rememberEntry, saveBillRecord } from "./contest.js";
 import { cleanNickname, cleanText, clientIp, hasProfanity, readJson, send } from "./guard.js";
-import { rateLimit, readJson as readStore, redis, redisConfigured, writeJson } from "./redis.js";
+import { memoryStoreEnabled, rateLimit, readJson as readStore, redis, redisConfigured, writeJson } from "./redis.js";
 
 const SETTINGS_KEYS = [
   "name", "face", "graffitiName", "graffitiOn", "denom", "ink", "primary", "secondary", "accent",
@@ -61,38 +61,163 @@ function cleanThumb(thumb) {
   return value;
 }
 
-async function readGallery(hidden, playerId = "") {
-  const ids = (await redis(["LRANGE", "fm:gallery", "0", "199"])) || [];
+const WALL_SCAN = 4000;
+const PAGE_SIZE = 12;
+
+function cleanBillId(value) {
+  const id = String(value || "").trim();
+  return /^[A-Za-z0-9_-]{1,40}$/.test(id) ? id : "";
+}
+
+async function publicBill(bill, playerId = "") {
+  const up = bill.up || 0;
+  const down = bill.down || 0;
+  return {
+    id: bill.id,
+    nickname: bill.nickname,
+    likes: up - down,
+    up,
+    down,
+    net: up - down,
+    mine: await myVote(bill.id, playerId),
+    own: Boolean(playerId && bill.ownerId === playerId),
+    underReview: Boolean(bill.underReview),
+    thumb: bill.thumb,
+    settings: bill.settings,
+    at: bill.at,
+    weekId: bill.weekId || "",
+    daysLeft: billDaysLeft(bill),
+    href: `/bill/${bill.id}`,
+  };
+}
+
+function parseBill(raw) {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+async function loadBillMap(ids) {
+  const map = new Map();
+  for (let i = 0; i < ids.length; i += 40) {
+    const chunk = ids.slice(i, i + 40);
+    const rows = (await redis(["MGET", ...chunk.map((id) => `fm:bill:${id}`)])) || [];
+    chunk.forEach((id, index) => {
+      map.set(id, parseBill(rows[index]));
+    });
+  }
+  return map;
+}
+
+function inThisWeek(bill, window) {
+  if (bill.weekId && bill.weekId === window.weekId) return true;
+  const at = Number(bill.at) || 0;
+  return at >= window.startsAt && at < window.closesAt;
+}
+
+async function dropStaleIds(ids) {
+  for (const id of ids.slice(0, 24)) {
+    await redis(["LREM", "fm:gallery", "0", id]);
+  }
+}
+
+async function readGalleryPage({ hidden, playerId = "", cursor = "", sort = "new", scope = "all", limit = PAGE_SIZE } = {}) {
   const skip = new Set(hidden || []);
+  const window = contestWindow();
+  const ids = [...new Set((await redis(["LRANGE", "fm:gallery", "0", String(WALL_SCAN - 1)])) || [])];
+  const pageSize = Math.max(1, Math.min(PAGE_MAX(), Math.floor(Number(limit) || PAGE_SIZE)));
+  const stale = [];
+
+  if (sort === "top") {
+    const live = [];
+    const records = await loadBillMap(ids);
+    for (const id of ids) {
+      const bill = records.get(id);
+      if (!bill || bill.removed || billExpired(bill)) {
+        if (!bill || billExpired(bill)) stale.push(id);
+        continue;
+      }
+      if (skip.has(id)) continue;
+      if (scope === "week" && !inThisWeek(bill, window)) continue;
+      live.push(bill);
+    }
+    live.sort((a, b) => {
+      const netA = (a.up || 0) - (a.down || 0);
+      const netB = (b.up || 0) - (b.down || 0);
+      if (netB !== netA) return netB - netA;
+      return (b.at || 0) - (a.at || 0);
+    });
+    const offset = Math.max(0, Math.floor(Number(cursor) || 0));
+    const slice = live.slice(offset, offset + pageSize);
+    const bills = [];
+    for (const bill of slice) bills.push(await publicBill(bill, playerId));
+    await dropStaleIds(stale);
+    const next = offset + slice.length;
+    return {
+      bills,
+      nextCursor: next < live.length ? String(next) : "",
+      hasMore: next < live.length,
+      total: live.length,
+    };
+  }
+
+  let start = 0;
+  if (cursor) {
+    const index = ids.indexOf(cursor);
+    start = index >= 0 ? index + 1 : 0;
+  }
   const bills = [];
-  for (const id of ids) {
-    if (skip.has(id)) continue;
-    const raw = await redis(["GET", `fm:bill:${id}`]);
-    if (!raw) continue;
-    try {
-      const bill = JSON.parse(raw);
-      if (bill.removed || billExpired(bill)) continue;
-      const up = bill.up || 0;
-      const down = bill.down || 0;
-      bills.push({
-        id: bill.id,
-        nickname: bill.nickname,
-        likes: up - down,
-        up,
-        down,
-        net: up - down,
-        mine: await myVote(bill.id, playerId),
-        own: Boolean(playerId && bill.ownerId === playerId),
-        underReview: Boolean(bill.underReview),
-        thumb: bill.thumb,
-        settings: bill.settings,
-        at: bill.at,
-      });
-    } catch {
-      // Skip a damaged row and keep the wall standing.
+  let examined = cursor;
+  let index = start;
+  while (index < ids.length && bills.length < pageSize) {
+    const chunkIds = ids.slice(index, index + 40);
+    const records = await loadBillMap(chunkIds);
+    for (const id of chunkIds) {
+      examined = id;
+      index += 1;
+      const bill = records.get(id);
+      if (!bill || bill.removed || billExpired(bill)) {
+        if (!bill || billExpired(bill)) stale.push(id);
+        continue;
+      }
+      if (skip.has(id)) continue;
+      if (scope === "week" && !inThisWeek(bill, window)) continue;
+      bills.push(await publicBill(bill, playerId));
+      if (bills.length >= pageSize) break;
     }
   }
-  return bills;
+  await dropStaleIds(stale);
+  const examinedAt = examined ? ids.indexOf(examined) : -1;
+  const hasMore = examinedAt >= 0 && examinedAt < ids.length - 1;
+  return {
+    bills,
+    nextCursor: hasMore ? examined : "",
+    hasMore,
+    total: null,
+  };
+}
+
+function PAGE_MAX() {
+  return 24;
+}
+
+async function readOneBill(id, playerId = "") {
+  const billId = cleanBillId(id);
+  if (!billId) return { expired: true, id: "" };
+  const raw = await redis(["GET", `fm:bill:${billId}`]);
+  const bill = parseBill(raw);
+  if (!bill || bill.removed || billExpired(bill)) {
+    return { expired: true, id: billId, lifeDays: 45 };
+  }
+  return { expired: false, id: billId, lifeDays: 45, bill: await publicBill(bill, playerId) };
+}
+
+async function readGallery(hidden, playerId = "") {
+  const page = await readGalleryPage({ hidden, playerId, limit: 24, sort: "new", scope: "all" });
+  return page.bills;
 }
 
 export async function listReports() {
@@ -141,28 +266,52 @@ export async function handleGallery(req, res) {
     return;
   }
   if (!redisConfigured()) {
-    send(res, 200, { configured: false, bills: [] });
+    send(res, 200, {
+      configured: false,
+      bills: [],
+      notice: "The public wall needs the database keys. Until then, bills stay in this browser only.",
+      lifeDays: 45,
+    });
     return;
   }
   try {
     const url = new URL(req.url || "/", "http://localhost");
     if (req.method === "GET") {
       let hidden = [];
-      let playerId = "";
       let accountId = "";
       try {
         const player = await ensurePlayer(req, res);
         if (player) {
-          playerId = player.id;
           if (player.kind === "account") accountId = player.id;
           hidden = (await loadProfile(player.id)).hidden || [];
         }
       } catch {
         hidden = [];
       }
+      const billId = cleanBillId(url.searchParams.get("id"));
+      if (billId) {
+        send(res, 200, { configured: true, ...(await readOneBill(billId, accountId)) });
+        return;
+      }
+      const sort = url.searchParams.get("sort") === "top" ? "top" : "new";
+      const scope = url.searchParams.get("scope") === "week" ? "week" : "all";
+      const page = await readGalleryPage({
+        hidden,
+        playerId: accountId,
+        cursor: url.searchParams.get("cursor") || "",
+        sort,
+        scope,
+        limit: url.searchParams.get("limit") || PAGE_SIZE,
+      });
       send(res, 200, {
         configured: true,
-        bills: await readGallery(hidden, accountId),
+        bills: page.bills,
+        nextCursor: page.nextCursor,
+        hasMore: page.hasMore,
+        total: page.total,
+        sort,
+        scope,
+        lifeDays: 45,
         hiddenCount: hidden.length,
         contest: await publicContest(accountId),
       });
@@ -263,8 +412,9 @@ export async function handleGallery(req, res) {
       send(res, 400, { error: "That bill could not go on the wall. Check the nickname and the design." });
       return;
     }
-    const slow = await rateLimit(`fm:rl:post:slow:${ip}`, 1, 40);
-    const hourly = await rateLimit(`fm:rl:post:hour:${ip}`, 4, 3600);
+    const localWall = memoryStoreEnabled();
+    const slow = await rateLimit(`fm:rl:post:slow:${ip}`, localWall ? 30 : 1, localWall ? 60 : 40);
+    const hourly = await rateLimit(`fm:rl:post:hour:${ip}`, localWall ? 60 : 4, 3600);
     if (!slow || !hourly) {
       send(res, 429, { error: "The wall is full of your recent bills. Come back later." });
       return;
@@ -305,10 +455,16 @@ export async function handleGallery(req, res) {
     };
     await saveBillRecord(bill);
     await redis(["LPUSH", "fm:gallery", id]);
-    await redis(["LTRIM", "fm:gallery", "0", "399"]);
+    await redis(["LTRIM", "fm:gallery", "0", String(WALL_SCAN - 1)]);
+    await redis(["LPUSH", `fm:gallery:week:${week.weekId}`, id]);
+    await redis(["EXPIRE", `fm:gallery:week:${week.weekId}`, String(60 * 60 * 24 * 50)]);
     await rememberEntry(bill);
     const aer = await creditGalleryPost(playerId, ip);
-    send(res, 200, { configured: true, aer, bill: { id, nickname, likes: 0, up: 0, down: 0, thumb, settings, at: bill.at } });
+    send(res, 200, {
+      configured: true,
+      aer,
+      bill: { id, nickname, likes: 0, up: 0, down: 0, thumb, settings, at: bill.at, daysLeft: 45, href: `/bill/${id}` },
+    });
   } catch (error) {
     if (error?.status) {
       send(res, error.status, { error: error.message });

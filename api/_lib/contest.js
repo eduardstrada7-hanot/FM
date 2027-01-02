@@ -121,6 +121,12 @@ export function billTtlSeconds(bill, now = Date.now()) {
   return Math.max(0, Math.ceil((at + BILL_LIFE_MS - now) / 1000));
 }
 
+export function billDaysLeft(bill, now = Date.now()) {
+  const at = Number(bill?.at) || 0;
+  if (!at) return 0;
+  return Math.max(0, Math.ceil((at + BILL_LIFE_MS - now) / (24 * 60 * 60 * 1000)));
+}
+
 export async function saveBillRecord(bill) {
   const ttl = billTtlSeconds(bill);
   if (!bill?.id || ttl <= 0) {
@@ -161,7 +167,7 @@ export async function publicContest(playerId = "") {
   const window = contestWindow();
   const latestId = String(((await redis(["LRANGE", ARCHIVE_KEY, "0", "0"])) || [])[0] || "");
   const latest = latestId ? await readJson(`fm:contest:result:${latestId}`) : null;
-  const archiveIds = (await redis(["LRANGE", ARCHIVE_KEY, "0", "11"])) || [];
+  const archiveIds = (await redis(["LRANGE", ARCHIVE_KEY, "0", "23"])) || [];
   const archive = [];
   for (const id of archiveIds) {
     const row = await readJson(`fm:contest:result:${id}`);
