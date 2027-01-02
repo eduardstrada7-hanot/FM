@@ -6,6 +6,7 @@ import { handleMintApi } from "./server/mint.js";
 import { handleGallery } from "./api/_lib/gallery.js";
 import { handleScores } from "./api/_lib/scores.js";
 import { handleAdmin, handleAer, handleFaucet, handleStatus } from "./api/_lib/routes.js";
+import { loadSoladaStats } from "./api/_lib/solada.js";
 
 const root = resolve(fileURLToPath(new URL("./dist", import.meta.url)));
 const types = {
@@ -44,6 +45,14 @@ const server = createServer(async (req, res) => {
   }
   if (url.pathname === "/api/admin") {
     await handleAdmin(req, res);
+    return;
+  }
+  if (url.pathname === "/api/solada") {
+    const stats = await loadSoladaStats();
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=60");
+    res.end(JSON.stringify(stats));
     return;
   }
   const relative = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname).replace(/^\/+/, "");

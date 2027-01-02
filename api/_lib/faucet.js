@@ -18,14 +18,33 @@ function payKey(id) {
   return `fm:pay:${id}`;
 }
 
+export function faucetOpenDate() {
+  const raw = env("FAUCET_OPEN_DATE") || "2027-02-01";
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : "2027-02-01";
+}
+
+export function faucetDateOpen(now = new Date()) {
+  return now.toISOString().slice(0, 10) >= faucetOpenDate();
+}
+
+export function faucetOpenLabel(date = faucetOpenDate()) {
+  const [year, month] = date.split("-").map(Number);
+  const name = new Date(Date.UTC(year, month - 1, 1)).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
+  return `Faucet opens ${name} ${year}`;
+}
+
 export function faucetStatus() {
   const network = faucetNetwork();
   const enabled = env("FAUCET_ENABLED") === "true";
-  const sendReady = faucetSendReady();
+  const dateOpen = faucetDateOpen();
+  const sendReady = dateOpen && faucetSendReady();
   return {
     network,
     enabled,
     sendReady,
+    dateOpen,
+    openDate: faucetOpenDate(),
+    openLabel: faucetOpenLabel(),
     manualApproval: env("FAUCET_MANUAL_APPROVAL") === "true",
     mainnetBlocked: network === "mainnet" && !mainnetAllowed(),
     opensSoon: !sendReady,
@@ -101,6 +120,12 @@ async function addBudget(address, fmAmount) {
 
 async function settle(record) {
   if (record.status === "paid" && record.txHash) return record;
+  if (!faucetDateOpen()) {
+    record.status = "pending";
+    record.note = faucetOpenLabel();
+    await savePayout(record);
+    return record;
+  }
   if (!faucetSendReady()) {
     record.status = "pending";
     record.note = "The faucet opens soon. This redeem is queued.";
@@ -157,6 +182,11 @@ export async function redeem(req, body) {
   if (idem) {
     const existingId = await redis(["GET", `fm:pay:idem:${session.id}:${idem}`]);
     if (existingId) return readPayout(existingId);
+  }
+  if (!faucetDateOpen()) {
+    const error = new Error(faucetOpenLabel());
+    error.status = 403;
+    throw error;
   }
   const network = faucetNetwork();
   if (network === "mainnet" && !mainnetAllowed()) {

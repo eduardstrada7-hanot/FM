@@ -218,13 +218,13 @@ async function requireSession(sessionId) {
 
 export async function startRound(req, body) {
   const ip = clientIp(req);
-  if (!(await rateLimit(`fm:rl:aer:round:${ip}`, 20, 3600))) {
+  if (!(await rateLimit(`fm:rl:aer:round:${ip}`, 30, 3600))) {
     const error = new Error("The press needs a short break.");
     error.status = 429;
     throw error;
   }
   const session = await requireSession(body.sessionId);
-  if (!(await rateLimit(`fm:rl:aer:round:sess:${session.id}`, 12, 3600))) {
+  if (!(await rateLimit(`fm:rl:aer:round:sess:${session.id}`, 24, 3600))) {
     const error = new Error("This Aer ledger already started enough catch rounds.");
     error.status = 429;
     throw error;
@@ -393,7 +393,7 @@ export async function claimSpin(req, body) {
 
 export async function claimPrint(req, body) {
   const ip = clientIp(req);
-  if (!(await rateLimit(`fm:rl:aer:print:${ip}`, 12, 3600))) {
+  if (!(await rateLimit(`fm:rl:aer:print:${ip}`, 16, 3600))) {
     const error = new Error("The print counter needs a pause.");
     error.status = 429;
     throw error;

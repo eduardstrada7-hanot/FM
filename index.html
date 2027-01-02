@@ -54,6 +54,7 @@
         <a href="#print">Print MUNY</a>
         <a href="#play">Play</a>
         <a href="#aer">Aer</a>
+        <a href="#roadmap">Roadmap</a>
         <a href="#stickers">Stickers</a>
         <a href="#community">Community</a>
       </nav>
@@ -86,6 +87,9 @@
               <p class="ca-value" id="assetDisplay">100d68…10464d</p>
             </div>
             <button class="btn btn-small" id="copyAsset" type="button">Copy asset id</button>
+          </div>
+          <div class="hero-stats" id="heroStats" aria-live="polite">
+            <p class="fine">Loading live Solada stats…</p>
           </div>
           <p class="fine">A meme and community token, not an investment. Buying $FM does not fund Happyworld causes or donations.</p>
         </div>
@@ -245,18 +249,19 @@
               <p>
                 Solada coins that trade against NIGHT are set to graduate to Minswap once
                 <strong>36.0K NIGHT</strong> is raised. That is the launchpad’s published rule.
-                Live raised amounts, holders, and price move constantly, so this page does not freeze them.
+                The meter below is a cached Solada snapshot, not a price quote.
               </p>
               <p>
                 Watch the real meter on Solada. Early coins can stall, dump, or go quiet.
                 Graduation is a venue change. It is not a promise that your MUNY buys a yacht,
                 a garden, or even a snack.
               </p>
+              <p class="fine" id="gradLive">Loading live Solada stats…</p>
               <a class="btn btn-buy buy-link" data-buy href="https://www.solada.fun/coin/fm-2" target="_blank" rel="noopener noreferrer">See live progress on Solada</a>
             </div>
             <div class="grad-visual" aria-hidden="true">
               <div class="vault">
-                <div class="vault-fill"></div>
+                <div class="vault-fill" id="vaultFill"></div>
                 <div class="vault-label">
                   <span>Solada curve</span>
                   <strong>36.0K NIGHT</strong>
@@ -565,7 +570,7 @@
           <div class="section-head">
             <p class="eyebrow">Aer ledger</p>
             <h2>Play, earn Aer, redeem $FM</h2>
-            <p class="section-lede">Aer are fun points with no cash value. A full 1,000,000 Aer can redeem for 10 FM when the faucet is open, funded, and under its daily limits. The faucet can pause.</p>
+            <p class="section-lede">Aer are fun points with no cash value. A dedicated day of real play can approach 100,000 Aer, and the daily account cap is 100,000. A full 1,000,000 Aer can redeem for 10 FM after the faucet opens. The faucet can pause.</p>
           </div>
           <div class="aer-grid">
             <div class="panel">
@@ -577,8 +582,8 @@
             <div class="panel">
               <p class="eyebrow">Faucet</p>
               <h3>Redeem 1,000,000 Aer</h3>
-              <p class="fine" id="faucetNote">The faucet opens soon. Redeems queue as pending until the hot wallet keys are set.</p>
-              <form id="faucetForm" class="score-form">
+              <p class="fine" id="faucetNote">Faucet opens February 2027. Aer can still be earned and banked.</p>
+              <form id="faucetForm" class="score-form" hidden>
                 <label>
                   Cardano wallet address
                   <input id="faucetAddress" maxlength="120" autocomplete="off" placeholder="addr_test1… on preprod" />
@@ -612,34 +617,16 @@
             <h2>Milestones, not money promises</h2>
             <p class="section-lede">FunyMuny, the engagement coin: play, earn Aer, redeem $FM. Coffee, a lockbox, and zero price talk. Details can still change.</p>
           </div>
-          <ol class="road">
-            <li class="panel tilt">
-              <span>Now · Opening</span>
-              <h3>Aer faucet</h3>
-              <p>Play the printer games, earn Aer, and redeem a full million Aer for 10 FM when the faucet is open. Aer have no cash value. The faucet can pause, and sends stay limited.</p>
-            </li>
-            <li class="panel tilt">
-              <span>Q1 2027 · Planned</span>
-              <h3>Coffee shops, rewarded in $FM</h3>
-              <p>Partnering with local coffee shops so customers can get rewarded in $FM. The espresso is real. The plan is still a plan, not a finished route.</p>
-            </li>
-            <li class="panel tilt">
-              <span>March 2027 · Planned</span>
-              <p class="test-badge">In testing · Testnet beta</p>
-              <h3>$FM staking launches</h3>
-              <p>10% of the total $FM supply is set aside for stakers over the following 2 years. Holders lock $FM for 30, 60, or 90 days. Longer lock, bigger share. Exact weights TBA. Unlock any time, but an early unlock forfeits the rewards for that lock period. Staking is being tested and is not live yet.</p>
-            </li>
-            <li class="panel tilt">
-              <span>Future · Planned</span>
-              <h3>Minswap pool</h3>
-              <p>A later pool on Minswap is the planned next venue after the launchpad path. It is a plan, not a live market.</p>
-            </li>
-            <li class="panel tilt">
-              <span>Future · Planned</span>
-              <h3>Midnight network plans</h3>
-              <p>Midnight network plans sit further out. Nothing there is live, and this page is not a launch notice.</p>
-            </li>
-          </ol>
+          <div class="road-progress" aria-hidden="true"><span id="roadmapProgress"></span></div>
+          <p class="fine" id="roadmapProgressLabel">Roadmap progress</p>
+          <p class="fine" id="roadmapLive">Holder count: loading live Solada stats…</p>
+          <div class="road-filters" id="roadmapFilters" role="tablist" aria-label="Filter roadmap">
+            <button type="button" class="on" data-road-filter="all">All</button>
+            <button type="button" data-road-filter="done">Done</button>
+            <button type="button" data-road-filter="progress">In progress</button>
+            <button type="button" data-road-filter="upcoming">Upcoming</button>
+          </div>
+          <ol class="road" id="roadmapTrack"></ol>
           <div class="stake panel" id="stakeBox">
             <p class="test-badge">In testing · Testnet beta</p>
             <p class="eyebrow">Planned feature · details subject to change</p>

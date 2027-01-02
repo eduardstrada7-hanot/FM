@@ -77,9 +77,21 @@ export function mountAer({ toast }) {
         : "<li>No Aer yet. Play a round, print a bill, or finish the quiz.</li>";
     }
     if (faucetNote) {
-      faucetNote.textContent = faucet.opensSoon
-        ? `The faucet opens soon. Network: ${faucet.network || "preprod"}. Redeems queue as pending until the hot wallet keys are set.`
-        : `Faucet is open on ${faucet.network}. 1,000,000 Aer redeems for 10 FM, subject to limits.`;
+      if (faucet.dateOpen === false) {
+        faucetNote.textContent = `${faucet.openLabel || "Faucet opens February 2027"}. Aer can still be earned and banked.`;
+      } else if (faucet.opensSoon) {
+        faucetNote.textContent = `The faucet opens soon. Network: ${faucet.network || "preprod"}. Redeems queue as pending until the hot wallet keys are set.`;
+      } else {
+        faucetNote.textContent = `Faucet is open on ${faucet.network}. 1,000,000 Aer redeems for 10 FM, subject to limits.`;
+      }
+    }
+    const form = document.getElementById("faucetForm");
+    const button = form?.querySelector("button");
+    const closed = faucet.dateOpen !== true;
+    if (form) form.hidden = closed;
+    if (button) button.disabled = closed;
+    if (payoutEl && closed && !localStorage.getItem(PAYOUT_KEY)) {
+      payoutEl.textContent = faucet.openLabel || "Faucet opens February 2027";
     }
   }
 

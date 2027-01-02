@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import { handleGallery } from "./api/_lib/gallery.js";
 import { handleScores } from "./api/_lib/scores.js";
 import { handleAdmin, handleAer, handleFaucet, handleStatus } from "./api/_lib/routes.js";
+import { loadSoladaStats } from "./api/_lib/solada.js";
 import { send } from "./api/_lib/guard.js";
 
 function apiPlugin() {
@@ -33,6 +34,14 @@ function apiPlugin() {
           }
           if (path === "/api/admin") {
             await handleAdmin(req, res);
+            return;
+          }
+          if (path === "/api/solada") {
+            const stats = await loadSoladaStats();
+            res.statusCode = 200;
+            res.setHeader("Content-Type", "application/json; charset=utf-8");
+            res.setHeader("Cache-Control", "no-store");
+            res.end(JSON.stringify(stats));
             return;
           }
         } catch {

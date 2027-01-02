@@ -10,6 +10,7 @@ import { bindStaking } from "./staking.js";
 import { mountPressGame } from "./press-game.js";
 import { mountPlay } from "./play.js";
 import { mountAer } from "./aer.js";
+import { loadLiveStats, mountRoadmap } from "./roadmap.js";
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lowPower =
@@ -252,6 +253,8 @@ async function boot() {
   bindTilt();
 
   const puzzles = createPuzzles({ reducedMotion, lowPower });
+  const roadmap = mountRoadmap({ onLayout: () => puzzles.rebuild() });
+  loadLiveStats().then((stats) => roadmap.setStats(stats));
   const meter = document.getElementById("scrollMeter");
   let ticking = false;
   function onScroll() {

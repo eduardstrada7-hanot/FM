@@ -12,21 +12,21 @@ export function aerPerRedeem() {
 }
 
 export const RATES = {
-  bill: 18,
-  goldBonus: 36,
-  power: 22,
-  roundCap: 1200,
-  roundsPerDay: 8,
-  dailyChallenge: 2500,
-  quiz: 700,
-  spin: 200,
-  achievement: 1800,
-  print: 40,
-  printsPerDay: 5,
-  gallery: 160,
-  galleriesPerDay: 2,
-  dailyCap: 22000,
-  ipDailyCap: 36000,
+  bill: 40,
+  goldBonus: 80,
+  power: 50,
+  roundCap: 3600,
+  roundsPerDay: 20,
+  dailyChallenge: 8000,
+  quiz: 3500,
+  spin: 1200,
+  achievement: 2200,
+  print: 180,
+  printsPerDay: 8,
+  gallery: 600,
+  galleriesPerDay: 3,
+  dailyCap: 100000,
+  ipDailyCap: 150000,
 };
 
 export const LIMITS = {

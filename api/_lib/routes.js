@@ -93,7 +93,12 @@ export async function handleFaucet(req, res) {
       return;
     }
     if (!redisConfigured()) {
-      send(res, 200, { configured: false, faucet: faucetStatus(), payout: { status: "pending", note: "The faucet opens soon." } });
+      const faucet = faucetStatus();
+      send(res, 200, {
+        configured: false,
+        faucet,
+        payout: { status: "pending", note: faucet.dateOpen ? "The faucet opens soon." : faucet.openLabel },
+      });
       return;
     }
     const body = await readJson(req);

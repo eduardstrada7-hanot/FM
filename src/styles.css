@@ -669,6 +669,80 @@ fieldset { border: 0; margin: 0; padding: 0; }
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 10px;
+}
+.hero-stats div {
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(14, 10, 34, 0.94);
+}
+.hero-stats span { display: block; color: var(--muted); font-size: 0.78rem; }
+.hero-stats strong { font-size: 1.05rem; }
+.hero-stats .fine { grid-column: 1 / -1; margin: 0; }
+.road-progress {
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.road-progress span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--pink), var(--cyan), var(--lime));
+}
+.road-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
+.road-filters button, .mile-toggle {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.road-filters button.on { background: rgba(60, 240, 255, 0.16); border-color: rgba(60, 240, 255, 0.5); }
+.road { grid-template-columns: 1fr; }
+.mile { padding: 0; overflow: hidden; }
+.mile-toggle {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  padding: 18px 18px 16px;
+}
+.mile-badge {
+  width: fit-content;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mile-badge.done { color: #d8ffb0; background: rgba(182, 255, 74, 0.14); }
+.mile-badge.progress { color: #ffe7a8; background: rgba(255, 230, 109, 0.14); }
+.mile-badge.upcoming { color: #c9c0e4; background: rgba(255, 255, 255, 0.06); }
+.mile-when { color: var(--lime); font-family: var(--mono); font-size: 0.78rem; }
+.mile-summary { color: var(--muted); }
+.mile-detail { padding: 0 18px 18px; }
+.mile-detail[hidden] { display: none; }
+.mile-meter {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-top: 10px;
+}
+.mile-meter span { display: block; height: 100%; background: linear-gradient(90deg, var(--cyan), var(--pink)); }
 .stake { margin-top: 16px; display: grid; gap: 12px; scroll-margin-bottom: 120px; }
 .stake .test-badge { margin: 0; }
 .stake .fine { scroll-margin-bottom: 120px; }
@@ -891,6 +965,7 @@ body.reduced-motion .scanlines { display: none; }
   background: rgba(0, 0, 0, 0.22);
 }
 .score-form, .play-panel label { display: grid; gap: 8px; margin-top: 12px; }
+#faucetForm[hidden] { display: none !important; }
 .score-form input,
 .play-panel input {
   width: 100%;

@@ -25,7 +25,7 @@ Edit `src/config.js`:
 
 ## Roadmap
 
-The public roadmap says FunyMuny is the engagement coin: play, earn Aer, redeem `$FM`. It lists the Aer faucet, Q1 2027 coffee-shop rewards in `$FM`, and March 2027 `$FM` staking. Staking is marked in testing / testnet beta. It is being tested and is not live yet. The staking panel is a demo explainer only. It does not lock real tokens, and it shows no APY, no payout, and no price. Future items are a Minswap pool and Midnight network plans. Those are plans, not live launches.
+The public roadmap is an interactive timeline. Milestone copy lives in `src/roadmap-config.js`. Shipped items include the Solada launch, the website, the bill maker, the catch game, story cards, the daily drop, the quiz, the spin, achievements, the gallery, the leaderboard, and Aer points. Minswap graduation is in progress and can show the live Solada raise. Upcoming items are the Aer faucet in February 2027, Q1 2027 coffee-shop rewards, staking marked in testing, and Midnight network plans. Staking is not live yet. The staking panel is a demo explainer only. It does not lock real tokens, and it shows no APY, no payout, and no price.
 
 ## Play
 
@@ -38,7 +38,7 @@ Add either pair in the Vercel project settings, then redeploy:
 - `KV_REST_API_URL` and `KV_REST_API_TOKEN` from Vercel KV
 - or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` from Upstash Redis
 
-Do not commit the values. The serverless routes are `/api/status`, `/api/scores`, `/api/gallery`, `/api/aer`, `/api/faucet`, and `/api/admin`.
+Do not commit the values. The serverless routes are `/api/status`, `/api/scores`, `/api/gallery`, `/api/aer`, `/api/faucet`, `/api/admin`, and `/api/solada`.
 
 ## Aer and the FM faucet
 
@@ -46,16 +46,16 @@ Aer are fun points with no cash value. The browser never decides the balance. Th
 
 Typical honest earn rates:
 
-- Catch round: 18 Aer per bill, plus 36 per golden bill, plus 22 per power-up, capped at 1,200 Aer and 8 credited rounds a day
-- Daily challenge: 2,500 Aer once a day, counted from verified catch rounds
-- Quiz: 700 Aer once a day, graded on the server, and only after 20 seconds
-- Spin: 200 Aer once a day
-- Achievement: 1,800 Aer once per badge
-- Print: 40 Aer, up to 5 credited prints a day
-- Gallery post: 160 Aer, up to 2 credited posts a day
-- Daily account cap: 22,000 Aer. Daily IP cap: 36,000 Aer
+- Catch round: 40 Aer per bill, plus 80 per golden bill, plus 50 per power-up, capped at 3,600 Aer and 20 credited rounds a day
+- Daily challenge: 8,000 Aer once a day, counted from verified catch rounds
+- Quiz: 3,500 Aer once a day, graded on the server, and only after 20 seconds
+- Spin: 1,200 Aer once a day
+- Achievement: 2,200 Aer once per badge
+- Print: 180 Aer, up to 8 credited prints a day
+- Gallery post: 600 Aer, up to 3 credited posts a day
+- Daily account cap: 100,000 Aer. Daily IP cap: 150,000 Aer
 
-A typical day of real play lands well under the daily cap, so 1,000,000 Aer takes repeated visits, not one sitting.
+Repeatable play tops out under the daily cap: 20 maxed catch rounds are 72,000 Aer, and the daily challenge, quiz, spin, prints, and gallery posts add the rest. A dedicated honest player can approach 100,000 Aer in a long day and cannot pass the cap, so 1,000,000 Aer takes at least 10 days.
 
 Anti-cheat and payout guards:
 
@@ -65,13 +65,14 @@ Anti-cheat and payout guards:
 - Daily earn caps, a 24-hour account age, and a 24-hour redeem cooldown
 - Per-address and global daily FM budgets
 - Idempotent payout records and one-time round or quiz tickets
-- `FAUCET_ENABLED` kill switch and optional `FAUCET_MANUAL_APPROVAL` queue behind `ADMIN_TOKEN`
+- `FAUCET_ENABLED` kill switch, `FAUCET_OPEN_DATE` default `2027-02-01`, and optional `FAUCET_MANUAL_APPROVAL` queue behind `ADMIN_TOKEN`
 
 Add these in Vercel before any real send. Defaults stay on preprod. Mainnet sends stay locked unless `CARDANO_NETWORK=mainnet` and `FAUCET_ALLOW_MAINNET=true`.
 
 - `KV_REST_API_URL` and `KV_REST_API_TOKEN`, or the Upstash pair above
 - `AER_SIGNING_SECRET`
 - `FAUCET_ENABLED=true` only when ready to send
+- `FAUCET_OPEN_DATE` default `2027-02-01`. Redemption stays closed before that UTC date even if the faucet flag is on
 - `FAUCET_WALLET_MNEMONIC` or `FAUCET_WALLET_SKEY`
 - `FM_POLICY_ID` default `100d682bcbf0817ff8670f6ed36a3a3560c0ddd6b773bb4822090a21`
 - `FM_ASSET_NAME` default `0014df10464d`
@@ -84,7 +85,11 @@ Add these in Vercel before any real send. Defaults stay on preprod. Mainnet send
 - `FAUCET_MANUAL_APPROVAL=true` to hold redeems for review
 - `ADMIN_TOKEN` for `/api/admin`
 
-Until the wallet keys, enable flag, and daily budget are set, redeems queue as pending and the page says the faucet opens soon. The default policy and asset name are the mainnet FM token. A preprod dry run needs a preprod test asset in those two env vars, plus a funded preprod hot wallet.
+Until `FAUCET_OPEN_DATE`, the redeem form stays closed and the page says the faucet opens February 2027. Aer can still be earned and banked. After that date, until the wallet keys, enable flag, and daily budget are set, redeems queue as pending and the page says the faucet opens soon. The default policy and asset name are the mainnet FM token. A preprod dry run needs a preprod test asset in those two env vars, plus a funded preprod hot wallet.
+
+## Live Solada stats
+
+`/api/solada` fetches the public Solada coin page, reads holders, market cap in NIGHT, raise progress toward the published graduation goal, and 24h trades, and caches that snapshot for 5 minutes. If the page cannot be read, the site says live stats unavailable and still links to Solada. These figures are a launchpad snapshot, not a price quote and not investment advice.
 
 ## Press game
 
