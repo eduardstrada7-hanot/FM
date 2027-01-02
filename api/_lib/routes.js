@@ -35,6 +35,13 @@ function fail(res, error) {
 }
 
 export async function handleStatus(req, res) {
+  if (redisConfigured()) {
+    try {
+      await closeDueWeeks({ source: "status" });
+    } catch {
+      // A busy contest lock should not hide site status.
+    }
+  }
   send(res, 200, {
     configured: redisConfigured(),
     week: weekKey(),

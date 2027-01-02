@@ -109,15 +109,42 @@ function deviceKey(req) {
   return createHash("sha256").update(raw).digest("hex").slice(0, 24);
 }
 
+export const BILL_LIFE_MS = 45 * 24 * 60 * 60 * 1000;
+
+export function billExpired(bill, now = Date.now()) {
+  const at = Number(bill?.at) || 0;
+  return !at || now - at >= BILL_LIFE_MS;
+}
+
+export function billTtlSeconds(bill, now = Date.now()) {
+  const at = Number(bill?.at) || now;
+  return Math.max(0, Math.ceil((at + BILL_LIFE_MS - now) / 1000));
+}
+
+export async function saveBillRecord(bill) {
+  const ttl = billTtlSeconds(bill);
+  if (!bill?.id || ttl <= 0) {
+    if (bill?.id) await redis(["DEL", `fm:bill:${bill.id}`]);
+    return false;
+  }
+  await redis(["SET", `fm:bill:${bill.id}`, JSON.stringify(bill), "EX", String(ttl)]);
+  return true;
+}
+
 async function loadBill(id) {
   const raw = await redis(["GET", `fm:bill:${id}`]);
   if (!raw) return null;
-  try { return JSON.parse(raw); } catch { return null; }
+  try {
+    const bill = JSON.parse(raw);
+    if (billExpired(bill)) return null;
+    return bill;
+  } catch {
+    return null;
+  }
 }
 
 async function saveBill(bill) {
-  await redis(["SET", `fm:bill:${bill.id}`, JSON.stringify(bill)]);
-  await redis(["EXPIRE", `fm:bill:${bill.id}`, String(60 * 60 * 24 * 45)]);
+  await saveBillRecord(bill);
 }
 
 export async function rememberEntry(bill) {
@@ -357,10 +384,25 @@ function utcGuess(weekId) {
   return utcForNy(year, month, day, 20, 0);
 }
 
+export function contestSettleDue(now = new Date()) {
+  const due = previousWindow(now);
+  const parts = nyParts(now);
+  return {
+    due: now.getTime() >= due.closesAt,
+    weekId: due.weekId,
+    closesAt: due.closesAt,
+    nyWeekday: parts.weekday,
+    nyHour: parts.hour,
+    sundayEvening: parts.weekday === "Sun" && parts.hour >= 20,
+  };
+}
+
 export async function closeDueWeeks({ source = "cron" } = {}) {
   if (!redisConfigured()) return { closed: [] };
   const due = previousWindow();
-  if (Date.now() < due.closesAt) return { closed: [], open: contestWindow() };
+  // A week stays open until Sunday 8:00 PM America/New_York. After that, any
+  // later cron or page read can settle it. A second run does not pay twice.
+  if (Date.now() < due.closesAt) return { closed: [], open: contestWindow(), settle: contestSettleDue() };
   const closed = [];
   for (let i = 3; i >= 0; i -= 1) {
     const window = contestWindow(new Date(due.closesAt - i * 7 * 24 * 60 * 60 * 1000 - 1000));
@@ -379,7 +421,7 @@ export async function closeDueWeeks({ source = "cron" } = {}) {
     const outcome = await closeWeek(window.weekId, { source });
     closed.push(outcome);
   }
-  return { closed, open: contestWindow() };
+  return { closed, open: contestWindow(), settle: contestSettleDue() };
 }
 
 export async function setContestKill(on, source = "admin") {

@@ -16,7 +16,9 @@ export default async function handler(req, res) {
     return;
   }
   try {
-    send(res, 200, { configured: true, ...(await closeDueWeeks({ source: "cron" })) });
+    // Hobby cron runs once a day at 01:05 UTC. Settlement stays idempotent, and
+    // a late or early tick still cannot close a week before Sunday 8:00 PM New York.
+    send(res, 200, { configured: true, schedule: "5 1 * * *", ...(await closeDueWeeks({ source: "cron" })) });
   } catch (error) {
     send(res, error.status || 500, { error: error.message || "The contest close jammed." });
   }

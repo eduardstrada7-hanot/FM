@@ -1,6 +1,6 @@
 import { creditGalleryPost, playerSession } from "./aer.js";
 import { ensurePlayer, loadProfile, saveProfile } from "./auth.js";
-import { castVote, contestWindow, myVote, publicContest, rememberEntry } from "./contest.js";
+import { billExpired, castVote, contestWindow, myVote, publicContest, rememberEntry, saveBillRecord } from "./contest.js";
 import { cleanNickname, cleanText, clientIp, hasProfanity, readJson, send } from "./guard.js";
 import { rateLimit, readJson as readStore, redis, redisConfigured, writeJson } from "./redis.js";
 
@@ -62,7 +62,7 @@ function cleanThumb(thumb) {
 }
 
 async function readGallery(hidden, playerId = "") {
-  const ids = (await redis(["LRANGE", "fm:gallery", "0", "23"])) || [];
+  const ids = (await redis(["LRANGE", "fm:gallery", "0", "199"])) || [];
   const skip = new Set(hidden || []);
   const bills = [];
   for (const id of ids) {
@@ -71,7 +71,7 @@ async function readGallery(hidden, playerId = "") {
     if (!raw) continue;
     try {
       const bill = JSON.parse(raw);
-      if (bill.removed) continue;
+      if (bill.removed || billExpired(bill)) continue;
       const up = bill.up || 0;
       const down = bill.down || 0;
       bills.push({
@@ -117,7 +117,7 @@ export async function reviewReport(id, action) {
     if (raw) {
       const bill = JSON.parse(raw);
       bill.removed = true;
-      await redis(["SET", `fm:bill:${report.billId}`, JSON.stringify(bill)]);
+      await saveBillRecord(bill);
     }
     report.status = "removed";
   } else {
@@ -127,7 +127,7 @@ export async function reviewReport(id, action) {
       const bill = JSON.parse(raw);
       const open = (await listReports()).some((row) => row.billId === bill.id && row.status === "open" && row.id !== report.id);
       bill.underReview = open;
-      await redis(["SET", `fm:bill:${bill.id}`, JSON.stringify(bill)]);
+      await saveBillRecord(bill);
     }
   }
   await writeJson(`fm:report:${id}`, report, 60 * 60 * 24 * 90);
@@ -222,6 +222,10 @@ export async function handleGallery(req, res) {
         return;
       }
       const bill = JSON.parse(raw);
+      if (billExpired(bill)) {
+        send(res, 404, { error: "That bill already left the wall." });
+        return;
+      }
       const seenKey = `fm:${action}:${id}`;
       const added = Number(await redis(["SADD", seenKey, clientId]));
       await redis(["EXPIRE", seenKey, String(60 * 60 * 24 * 30)]);
@@ -241,7 +245,7 @@ export async function handleGallery(req, res) {
           await redis(["LPUSH", "fm:reports", reportId]);
           await redis(["LTRIM", "fm:reports", "0", "99"]);
         }
-        await redis(["SET", `fm:bill:${id}`, JSON.stringify(bill)]);
+        await saveBillRecord(bill);
       }
       send(res, 200, {
         configured: true,
@@ -299,10 +303,9 @@ export async function handleGallery(req, res) {
       weekId: week.weekId,
       at: Date.now(),
     };
-    await redis(["SET", `fm:bill:${id}`, JSON.stringify(bill)]);
-    await redis(["EXPIRE", `fm:bill:${id}`, String(60 * 60 * 24 * 45)]);
+    await saveBillRecord(bill);
     await redis(["LPUSH", "fm:gallery", id]);
-    await redis(["LTRIM", "fm:gallery", "0", "39"]);
+    await redis(["LTRIM", "fm:gallery", "0", "399"]);
     await rememberEntry(bill);
     const aer = await creditGalleryPost(playerId, ip);
     send(res, 200, { configured: true, aer, bill: { id, nickname, likes: 0, up: 0, down: 0, thumb, settings, at: bill.at } });
